@@ -33,9 +33,11 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2 } from "lucide-react";
+import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Submissions() {
+  const { selectedDeptId, isAdmin } = useDepartment();
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -43,12 +45,17 @@ export default function Submissions() {
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const { toast } = useToast();
 
-  const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
+  const { data: allSubmissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
 
   const { data: departments, isLoading: deptsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
+  });
+
+  const submissions = allSubmissions?.filter((s) => {
+    if (isAdmin || !selectedDeptId) return true;
+    return s.departmentId === selectedDeptId;
   });
 
   const deleteMutation = useMutation({

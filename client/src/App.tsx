@@ -6,11 +6,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { DepartmentProvider, useDepartment } from "@/lib/department-context";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import SubmitRequest from "@/pages/submit-request";
 import Submissions from "@/pages/submissions";
 import WorkMapping from "@/pages/work-mapping";
+import DepartmentSelect from "@/pages/department-select";
+import Calendar from "@/pages/calendar";
 
 function Router() {
   return (
@@ -19,34 +22,49 @@ function Router() {
       <Route path="/submit" component={SubmitRequest} />
       <Route path="/submissions" component={Submissions} />
       <Route path="/mapping" component={WorkMapping} />
+      <Route path="/calendar" component={Calendar} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-function App() {
+function AuthenticatedApp() {
+  const { selectedDeptId, isAdmin } = useDepartment();
+
+  if (!selectedDeptId && !isAdmin) {
+    return <DepartmentSelect />;
+  }
+
   const style = {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3rem",
   };
 
   return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <AppSidebar />
+        <div className="flex flex-col flex-1 min-w-0">
+          <header className="flex items-center justify-between gap-3 p-3 border-b bg-background sticky top-0 z-50">
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <ThemeToggle />
+          </header>
+          <main className="flex-1 overflow-auto">
+            <Router />
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function App() {
+  return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <SidebarProvider style={style as React.CSSProperties}>
-          <div className="flex h-screen w-full">
-            <AppSidebar />
-            <div className="flex flex-col flex-1 min-w-0">
-              <header className="flex items-center justify-between gap-3 p-3 border-b bg-background sticky top-0 z-50">
-                <SidebarTrigger data-testid="button-sidebar-toggle" />
-                <ThemeToggle />
-              </header>
-              <main className="flex-1 overflow-auto">
-                <Router />
-              </main>
-            </div>
-          </div>
-        </SidebarProvider>
+        <DepartmentProvider>
+          <AuthenticatedApp />
+        </DepartmentProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

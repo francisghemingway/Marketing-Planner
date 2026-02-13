@@ -1,5 +1,6 @@
 import { useLocation, Link } from "wouter";
-import { LayoutDashboard, FileText, ClipboardList, Plus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { LayoutDashboard, FileText, ClipboardList, Plus, CalendarDays, Building2, Shield, LogOut } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -13,16 +14,33 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useDepartment } from "@/lib/department-context";
+import type { Department } from "@shared/schema";
 
 const navItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "New Request", url: "/submit", icon: Plus },
   { title: "All Submissions", url: "/submissions", icon: FileText },
+  { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Work Mapping", url: "/mapping", icon: ClipboardList },
 ];
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { selectedDeptId, isAdmin, clearDepartment, setAdminMode } = useDepartment();
+
+  const { data: departments } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  const currentDept = departments?.find((d) => d.id === selectedDeptId);
+
+  function handleSwitchDepartment() {
+    clearDepartment();
+    setAdminMode(false);
+  }
 
   return (
     <Sidebar>
@@ -37,6 +55,38 @@ export function AppSidebar() {
           </div>
         </div>
       </SidebarHeader>
+      <SidebarSeparator />
+
+      <div className="px-4 py-3">
+        {isAdmin ? (
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-sidebar-primary flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-sidebar-foreground" data-testid="text-current-mode">Admin View</p>
+              <p className="text-[10px] text-sidebar-foreground/50">All Departments</p>
+            </div>
+          </div>
+        ) : currentDept ? (
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-sidebar-primary flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-sidebar-foreground truncate" data-testid="text-current-dept">{currentDept.name}</p>
+              <p className="text-[10px] text-sidebar-foreground/50">{currentDept.division}</p>
+            </div>
+          </div>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full mt-2 text-xs text-sidebar-foreground/60 justify-start"
+          onClick={handleSwitchDepartment}
+          data-testid="button-switch-dept"
+        >
+          <LogOut className="h-3 w-3 mr-1" />
+          Switch Department
+        </Button>
+      </div>
+
       <SidebarSeparator />
       <SidebarContent>
         <SidebarGroup>
@@ -62,7 +112,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
-        <div className="text-xs text-muted-foreground">
+        <div className="text-xs text-sidebar-foreground/40">
           Anthony Nolan
         </div>
       </SidebarFooter>

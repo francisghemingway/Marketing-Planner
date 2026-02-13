@@ -5,10 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe } from "lucide-react";
+import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Dashboard() {
-  const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
+  const { selectedDeptId, isAdmin } = useDepartment();
+
+  const { data: allSubmissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
 
@@ -17,6 +20,11 @@ export default function Dashboard() {
   });
 
   const isLoading = subsLoading || deptsLoading;
+
+  const submissions = allSubmissions?.filter((s) => {
+    if (isAdmin || !selectedDeptId) return true;
+    return s.departmentId === selectedDeptId;
+  });
 
   const totalSubmissions = submissions?.length ?? 0;
   const confirmedCount = submissions?.filter((s) => s.status === "Confirmed").length ?? 0;

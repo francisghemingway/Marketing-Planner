@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { WORK_TYPES, SCOPE_OPTIONS, FUNCTIONS, STATUS_OPTIONS } from "@/lib/constants";
 import { ArrowLeft, Send, Palette, Mail, Globe } from "lucide-react";
+import { useDepartment } from "@/lib/department-context";
 import type { Department } from "@shared/schema";
 
 const formSchema = z.object({
@@ -57,6 +58,7 @@ const functionIcons: Record<string, typeof Palette> = {
 export default function SubmitRequest() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const { selectedDeptId, isAdmin } = useDepartment();
 
   const { data: departments, isLoading: deptsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
@@ -65,7 +67,7 @@ export default function SubmitRequest() {
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      departmentId: "",
+      departmentId: selectedDeptId ?? "",
       activity: "",
       deliveryDate: "",
       workType: "",
@@ -139,20 +141,32 @@ export default function SubmitRequest() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Department</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-department">
-                            <SelectValue placeholder="Select department" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {departments?.map((dept) => (
-                            <SelectItem key={dept.id} value={dept.id}>
-                              {dept.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      {selectedDeptId && !isAdmin ? (
+                        <>
+                          <FormControl>
+                            <Input
+                              value={departments?.find(d => d.id === selectedDeptId)?.name ?? ""}
+                              disabled
+                              data-testid="select-department"
+                            />
+                          </FormControl>
+                        </>
+                      ) : (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-department">
+                              <SelectValue placeholder="Select department" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {departments?.map((dept) => (
+                              <SelectItem key={dept.id} value={dept.id}>
+                                {dept.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
