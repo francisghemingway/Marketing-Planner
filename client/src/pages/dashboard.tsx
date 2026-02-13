@@ -5,13 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe } from "lucide-react";
-import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Dashboard() {
-  const { selectedDeptId, isAdmin } = useDepartment();
-
-  const { data: allSubmissions, isLoading: subsLoading } = useQuery<Submission[]>({
+  const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
 
@@ -20,11 +17,6 @@ export default function Dashboard() {
   });
 
   const isLoading = subsLoading || deptsLoading;
-
-  const submissions = allSubmissions?.filter((s) => {
-    if (isAdmin || !selectedDeptId) return true;
-    return s.departmentId === selectedDeptId;
-  });
 
   const totalSubmissions = submissions?.length ?? 0;
   const confirmedCount = submissions?.filter((s) => s.status === "Confirmed").length ?? 0;
@@ -53,15 +45,9 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold font-heading" data-testid="text-dashboard-title">Planning Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Marketing Services support planning overview
+            Overview of all department requests for Studio, Email & Web
           </p>
         </div>
-        <Link href="/submit">
-          <Button data-testid="button-new-request">
-            <Plus className="h-4 w-4 mr-2" />
-            New Request
-          </Button>
-        </Link>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

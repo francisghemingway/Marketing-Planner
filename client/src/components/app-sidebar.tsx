@@ -14,17 +14,20 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDepartment } from "@/lib/department-context";
 import type { Department } from "@shared/schema";
 
-const navItems = [
+const adminNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "New Request", url: "/submit", icon: Plus },
   { title: "All Submissions", url: "/submissions", icon: FileText },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Work Mapping", url: "/mapping", icon: ClipboardList },
+];
+
+const deptNavItems = [
+  { title: "My Submissions", url: "/", icon: FileText },
+  { title: "New Request", url: "/submit", icon: Plus },
 ];
 
 export function AppSidebar() {
@@ -36,6 +39,7 @@ export function AppSidebar() {
   });
 
   const currentDept = departments?.find((d) => d.id === selectedDeptId);
+  const navItems = isAdmin ? adminNavItems : deptNavItems;
 
   function handleSwitchDepartment() {
     clearDepartment();
@@ -62,8 +66,8 @@ export function AppSidebar() {
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-sidebar-primary flex-shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-sidebar-foreground" data-testid="text-current-mode">Admin View</p>
-              <p className="text-[10px] text-sidebar-foreground/50">All Departments</p>
+              <p className="text-xs font-medium text-sidebar-foreground" data-testid="text-current-mode">Marketing Services Team</p>
+              <p className="text-[10px] text-sidebar-foreground/50">Planning View</p>
             </div>
           </div>
         ) : currentDept ? (
@@ -83,14 +87,14 @@ export function AppSidebar() {
           data-testid="button-switch-dept"
         >
           <LogOut className="h-3 w-3 mr-1" />
-          Switch Department
+          Switch
         </Button>
       </div>
 
       <SidebarSeparator />
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>{isAdmin ? "Planning Tools" : "Your Department"}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (

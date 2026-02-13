@@ -39,7 +39,7 @@ export default function DepartmentSelect() {
             Marketing Services Planning Hub
           </h1>
           <p className="text-sm text-muted-foreground mt-2">
-            Select your department to get started
+            Select your department to submit and view your requests
           </p>
         </div>
 
@@ -77,7 +77,7 @@ export default function DepartmentSelect() {
             data-testid="button-admin-mode"
           >
             <Shield className="h-4 w-4 mr-2" />
-            Admin View (All Departments)
+            Marketing Services Team Login
           </Button>
         </div>
       </div>

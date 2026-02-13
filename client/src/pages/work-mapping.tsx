@@ -19,11 +19,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Palette, Mail, Globe, CheckCircle, Clock } from "lucide-react";
-import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 export default function WorkMapping() {
-  const { selectedDeptId, isAdmin } = useDepartment();
   const [filterDept, setFilterDept] = useState("all");
   const [filterFunction, setFilterFunction] = useState("all");
 
@@ -38,12 +36,7 @@ export default function WorkMapping() {
   const isLoading = subsLoading || deptsLoading;
   const deptMap = new Map(departments?.map((d) => [d.id, d]) ?? []);
 
-  const deptFiltered = allSubmissions?.filter((s) => {
-    if (isAdmin || !selectedDeptId) return true;
-    return s.departmentId === selectedDeptId;
-  });
-
-  const filtered = deptFiltered?.filter((sub) => {
+  const filtered = allSubmissions?.filter((sub) => {
     const matchesDept = filterDept === "all" || sub.departmentId === filterDept;
     const matchesFunction = filterFunction === "all" || sub.functionsRequired.includes(filterFunction);
     return matchesDept && matchesFunction;

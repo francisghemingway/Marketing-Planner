@@ -9,20 +9,30 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { DepartmentProvider, useDepartment } from "@/lib/department-context";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
+import DepartmentHome from "@/pages/department-home";
 import SubmitRequest from "@/pages/submit-request";
 import Submissions from "@/pages/submissions";
 import WorkMapping from "@/pages/work-mapping";
 import DepartmentSelect from "@/pages/department-select";
 import Calendar from "@/pages/calendar";
 
-function Router() {
+function AdminRouter() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/submit" component={SubmitRequest} />
       <Route path="/submissions" component={Submissions} />
-      <Route path="/mapping" component={WorkMapping} />
       <Route path="/calendar" component={Calendar} />
+      <Route path="/mapping" component={WorkMapping} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function DeptRouter() {
+  return (
+    <Switch>
+      <Route path="/" component={DepartmentHome} />
+      <Route path="/submit" component={SubmitRequest} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -50,7 +60,7 @@ function AuthenticatedApp() {
             <ThemeToggle />
           </header>
           <main className="flex-1 overflow-auto">
-            <Router />
+            {isAdmin ? <AdminRouter /> : <DeptRouter />}
           </main>
         </div>
       </div>

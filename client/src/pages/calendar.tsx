@@ -17,7 +17,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ChevronLeft, ChevronRight, Palette, Mail, Globe } from "lucide-react";
-import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 const MONTH_NAMES = [
@@ -139,9 +138,9 @@ const BAR_COLORS = [
 ];
 
 export default function Calendar() {
-  const { selectedDeptId, isAdmin } = useDepartment();
   const [filterFunction, setFilterFunction] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterDept, setFilterDept] = useState("all");
 
   const now = new Date();
   const [viewStartYear, setViewStartYear] = useState(now.getFullYear());
@@ -161,7 +160,7 @@ export default function Calendar() {
   const deptMap = new Map(departments?.map((d) => [d.id, d]) ?? []);
 
   const filteredSubmissions = submissions?.filter((sub) => {
-    if (!isAdmin && selectedDeptId && sub.departmentId !== selectedDeptId) return false;
+    if (filterDept !== "all" && sub.departmentId !== filterDept) return false;
     if (filterFunction !== "all" && !sub.functionsRequired.includes(filterFunction)) return false;
     if (filterStatus !== "all" && sub.status !== filterStatus) return false;
     return true;
@@ -230,6 +229,17 @@ export default function Calendar() {
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
+            <Select value={filterDept} onValueChange={setFilterDept}>
+              <SelectTrigger className="w-[180px]" data-testid="select-calendar-dept">
+                <SelectValue placeholder="Department" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Departments</SelectItem>
+                {departments?.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select value={filterFunction} onValueChange={setFilterFunction}>
               <SelectTrigger className="w-[150px]" data-testid="select-calendar-function">
                 <SelectValue placeholder="Function" />
