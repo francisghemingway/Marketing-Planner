@@ -28,12 +28,12 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-bold text-sm font-heading">
             AN
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-semibold" data-testid="text-app-title">Marketing Services</span>
-            <span className="text-xs text-muted-foreground">Planning Hub</span>
+            <span className="text-sm font-semibold font-heading" data-testid="text-app-title">Marketing Services</span>
+            <span className="text-xs text-sidebar-foreground/60">Planning Hub</span>
           </div>
         </div>
       </SidebarHeader>

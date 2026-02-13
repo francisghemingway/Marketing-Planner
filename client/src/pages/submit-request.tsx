@@ -120,7 +120,7 @@ export default function SubmitRequest() {
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back
         </Button>
-        <h1 className="text-2xl font-semibold" data-testid="text-submit-title">New Planning Request</h1>
+        <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">New Planning Request</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Submit your project requirements for Marketing Services support
         </p>

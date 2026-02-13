@@ -91,7 +91,7 @@ export default function Submissions() {
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold" data-testid="text-submissions-title">All Submissions</h1>
+        <h1 className="text-2xl font-semibold font-heading" data-testid="text-submissions-title">All Submissions</h1>
         <p className="text-sm text-muted-foreground mt-1">
           View and filter all planning requests across departments
         </p>

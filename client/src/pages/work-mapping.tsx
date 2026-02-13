@@ -61,7 +61,7 @@ export default function WorkMapping() {
   return (
     <div className="p-6 max-w-full mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold" data-testid="text-mapping-title">Work Mapping</h1>
+        <h1 className="text-2xl font-semibold font-heading" data-testid="text-mapping-title">Work Mapping</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Consolidated view of all service function requirements across departments
         </p>

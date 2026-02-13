@@ -43,7 +43,7 @@ export default function Dashboard() {
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-semibold" data-testid="text-dashboard-title">Planning Dashboard</h1>
+          <h1 className="text-2xl font-semibold font-heading" data-testid="text-dashboard-title">Planning Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Marketing Services support planning overview
           </p>
@@ -146,7 +146,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardContent className="p-5">
-            <h2 className="text-base font-semibold mb-4" data-testid="text-recent-heading">Recent Submissions</h2>
+            <h2 className="text-base font-semibold mb-4 font-heading" data-testid="text-recent-heading">Recent Submissions</h2>
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
@@ -206,7 +206,7 @@ export default function Dashboard() {
 
         <Card>
           <CardContent className="p-5">
-            <h2 className="text-base font-semibold mb-4" data-testid="text-dept-breakdown-heading">By Department</h2>
+            <h2 className="text-base font-semibold mb-4 font-heading" data-testid="text-dept-breakdown-heading">By Department</h2>
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 4 }).map((_, i) => (
