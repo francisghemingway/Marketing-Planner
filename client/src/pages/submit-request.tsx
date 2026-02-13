@@ -61,7 +61,10 @@ export default function SubmitRequest() {
   const [location, navigate] = useLocation();
   const { selectedDeptId, isAdmin } = useDepartment();
 
-  const duplicateId = new URLSearchParams(window.location.search).get("duplicate");
+  const params = new URLSearchParams(window.location.search);
+  const duplicateId = params.get("duplicate");
+  const editId = params.get("edit");
+  const isEditMode = !!editId;
 
   const { data: departments, isLoading: deptsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
@@ -70,6 +73,11 @@ export default function SubmitRequest() {
   const { data: duplicateSource } = useQuery<Submission>({
     queryKey: ["/api/submissions", duplicateId],
     enabled: !!duplicateId,
+  });
+
+  const { data: editSource } = useQuery<Submission>({
+    queryKey: ["/api/submissions", editId],
+    enabled: isEditMode,
   });
 
   const form = useForm<FormValues>({
@@ -91,25 +99,26 @@ export default function SubmitRequest() {
   });
 
   const hasPrefilled = useRef(false);
+  const prefillSource = editSource || duplicateSource;
   useEffect(() => {
-    if (duplicateSource && !hasPrefilled.current) {
+    if (prefillSource && !hasPrefilled.current) {
       hasPrefilled.current = true;
       form.reset({
-        departmentId: selectedDeptId && !isAdmin ? selectedDeptId : duplicateSource.departmentId,
-        activity: duplicateSource.activity,
-        deliveryDate: duplicateSource.deliveryDate,
-        workType: duplicateSource.workType,
-        scope: duplicateSource.scope,
-        functionsRequired: duplicateSource.functionsRequired,
-        status: duplicateSource.status,
-        emailDetails: duplicateSource.emailDetails ?? "",
-        webDetails: duplicateSource.webDetails ?? "",
-        studioDetails: duplicateSource.studioDetails ?? "",
-        generalNotes: duplicateSource.generalNotes ?? "",
-        submittedBy: duplicateSource.submittedBy ?? "",
+        departmentId: selectedDeptId && !isAdmin ? selectedDeptId : prefillSource.departmentId,
+        activity: prefillSource.activity,
+        deliveryDate: prefillSource.deliveryDate,
+        workType: prefillSource.workType,
+        scope: prefillSource.scope,
+        functionsRequired: prefillSource.functionsRequired,
+        status: prefillSource.status,
+        emailDetails: prefillSource.emailDetails ?? "",
+        webDetails: prefillSource.webDetails ?? "",
+        studioDetails: prefillSource.studioDetails ?? "",
+        generalNotes: prefillSource.generalNotes ?? "",
+        submittedBy: prefillSource.submittedBy ?? "",
       });
     }
-  }, [duplicateSource]);
+  }, [prefillSource]);
 
   const selectedFunctions = form.watch("functionsRequired");
   const addAnotherRef = useRef(false);
@@ -117,11 +126,20 @@ export default function SubmitRequest() {
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
+      if (isEditMode) {
+        const res = await apiRequest("PATCH", `/api/submissions/${editId}`, values);
+        return res.json();
+      }
       const res = await apiRequest("POST", "/api/submissions", values);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      if (isEditMode) {
+        toast({ title: "Updated", description: "The planning request has been updated." });
+        navigate(isAdmin ? "/submissions" : "/");
+        return;
+      }
       submitCountRef.current += 1;
       if (addAnotherRef.current) {
         const keepDept = form.getValues("departmentId");
@@ -148,7 +166,7 @@ export default function SubmitRequest() {
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         toast({ title: "Request submitted", description: "Your planning request has been saved." });
-        navigate("/submissions");
+        navigate(isAdmin ? "/submissions" : "/");
       }
     },
     onError: (error: Error) => {
@@ -186,10 +204,12 @@ export default function SubmitRequest() {
           Back
         </Button>
         <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">
-          {duplicateId ? "Duplicate Planning Request" : "New Planning Request"}
+          {isEditMode ? "Edit Planning Request" : duplicateId ? "Duplicate Planning Request" : "New Planning Request"}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          {duplicateId
+          {isEditMode
+            ? "Update the details below and save your changes."
+            : duplicateId
             ? "This form has been pre-filled from an existing request. Make any changes and submit."
             : "Submit your project requirements for Marketing Services support"}
         </p>
@@ -543,32 +563,34 @@ export default function SubmitRequest() {
           </Card>
 
           <div className="flex justify-end gap-3 flex-wrap">
-            <Button type="button" variant="outline" onClick={() => navigate("/")} data-testid="button-cancel">
+            <Button type="button" variant="outline" onClick={() => navigate(isAdmin ? "/submissions" : "/")} data-testid="button-cancel">
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={mutation.isPending}
-              onClick={onSubmitAndAddAnother}
-              data-testid="button-submit-another"
-            >
-              {mutation.isPending && addAnotherRef.current ? (
-                "Submitting..."
-              ) : (
-                <>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Submit & Add Another
-                </>
-              )}
-            </Button>
+            {!isEditMode && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={mutation.isPending}
+                onClick={onSubmitAndAddAnother}
+                data-testid="button-submit-another"
+              >
+                {mutation.isPending && addAnotherRef.current ? (
+                  "Submitting..."
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Submit & Add Another
+                  </>
+                )}
+              </Button>
+            )}
             <Button type="submit" disabled={mutation.isPending} data-testid="button-submit">
-              {mutation.isPending && !addAnotherRef.current ? (
-                "Submitting..."
+              {mutation.isPending ? (
+                isEditMode ? "Saving..." : "Submitting..."
               ) : (
                 <>
                   <Send className="h-4 w-4 mr-2" />
-                  Submit Request
+                  {isEditMode ? "Save Changes" : "Submit Request"}
                 </>
               )}
             </Button>

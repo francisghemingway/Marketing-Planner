@@ -32,7 +32,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy } from "lucide-react";
+import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy, Pencil, Ban } from "lucide-react";
 import { useLocation } from "wouter";
 import type { Submission, Department } from "@shared/schema";
 
@@ -60,6 +60,21 @@ export default function Submissions() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       toast({ title: "Deleted", description: "Submission has been removed." });
+      setSelectedSubmission(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const denyMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}`, { status: "Denied" });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Denied", description: "The request has been marked as denied." });
       setSelectedSubmission(null);
     },
     onError: (error: Error) => {
@@ -131,6 +146,7 @@ export default function Submissions() {
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Confirmed">Confirmed</SelectItem>
                 <SelectItem value="Tentative">Tentative</SelectItem>
+                <SelectItem value="Denied">Denied</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filterFunction} onValueChange={setFilterFunction}>
@@ -198,7 +214,7 @@ export default function Submissions() {
                           <Calendar className="h-3 w-3" />
                           <span>{sub.deliveryDate}</span>
                         </div>
-                        <Badge variant={sub.status === "Confirmed" ? "default" : "secondary"} className="text-xs">
+                        <Badge variant={sub.status === "Confirmed" ? "default" : sub.status === "Denied" ? "destructive" : "secondary"} className="text-xs">
                           {sub.status}
                         </Badge>
                         <Badge variant={sub.workType === "BAU" ? "outline" : "secondary"} className="text-xs">
@@ -270,7 +286,19 @@ export default function Submissions() {
                   <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />
                 )}
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex justify-end gap-2 pt-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigate(`/submit?edit=${selectedSubmission.id}`);
+                      setSelectedSubmission(null);
+                    }}
+                    data-testid="button-edit-submission"
+                  >
+                    <Pencil className="h-4 w-4 mr-1" />
+                    Edit
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -283,6 +311,33 @@ export default function Submissions() {
                     <Copy className="h-4 w-4 mr-1" />
                     Duplicate
                   </Button>
+                  {selectedSubmission.status !== "Denied" && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="secondary" size="sm" data-testid="button-deny-submission">
+                          <Ban className="h-4 w-4 mr-1" />
+                          Deny
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Deny this request?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will mark the planning request as denied. The request will remain visible but won't be included in confirmed or tentative counts.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => denyMutation.mutate(selectedSubmission.id)}
+                            data-testid="button-confirm-deny"
+                          >
+                            Deny Request
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="destructive" size="sm" data-testid="button-delete-submission">

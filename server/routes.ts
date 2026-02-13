@@ -39,6 +39,17 @@ export async function registerRoutes(
     res.status(201).json(sub);
   });
 
+  app.patch("/api/submissions/:id", async (req, res) => {
+    const existing = await storage.getSubmission(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Submission not found" });
+    const parsed = insertSubmissionSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.message });
+    }
+    const updated = await storage.updateSubmission(req.params.id, parsed.data);
+    res.json(updated);
+  });
+
   app.delete("/api/submissions/:id", async (req, res) => {
     await storage.deleteSubmission(req.params.id);
     res.status(204).send();

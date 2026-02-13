@@ -14,6 +14,7 @@ export interface IStorage {
   getSubmission(id: string): Promise<Submission | undefined>;
   getSubmissionsByDepartment(departmentId: string): Promise<Submission[]>;
   createSubmission(sub: InsertSubmission): Promise<Submission>;
+  updateSubmission(id: string, sub: Partial<InsertSubmission>): Promise<Submission | undefined>;
   deleteSubmission(id: string): Promise<void>;
 }
 
@@ -48,6 +49,11 @@ export class DatabaseStorage implements IStorage {
   async createSubmission(sub: InsertSubmission): Promise<Submission> {
     const [created] = await db.insert(submissions).values(sub).returning();
     return created;
+  }
+
+  async updateSubmission(id: string, sub: Partial<InsertSubmission>): Promise<Submission | undefined> {
+    const [updated] = await db.update(submissions).set(sub).where(eq(submissions.id, id)).returning();
+    return updated;
   }
 
   async deleteSubmission(id: string): Promise<void> {

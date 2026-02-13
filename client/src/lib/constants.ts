@@ -20,7 +20,7 @@ export const SCOPE_OPTIONS = ["New", "Update/Refresh", "Unsure"] as const;
 
 export const FUNCTIONS = ["Studio", "Email", "Web"] as const;
 
-export const STATUS_OPTIONS = ["Confirmed", "Tentative"] as const;
+export const STATUS_OPTIONS = ["Confirmed", "Tentative", "Denied"] as const;
 
 export const QUARTERS = [
   "Q1 (Apr - Jun)",
