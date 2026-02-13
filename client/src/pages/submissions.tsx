@@ -32,12 +32,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2 } from "lucide-react";
+import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy } from "lucide-react";
+import { useLocation } from "wouter";
 import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Submissions() {
   const { selectedDeptId, isAdmin } = useDepartment();
+  const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -275,7 +277,19 @@ export default function Submissions() {
                   <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />
                 )}
 
-                <div className="flex justify-end pt-2">
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigate(`/submit?duplicate=${selectedSubmission.id}`);
+                      setSelectedSubmission(null);
+                    }}
+                    data-testid="button-duplicate-submission"
+                  >
+                    <Copy className="h-4 w-4 mr-1" />
+                    Duplicate
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="destructive" size="sm" data-testid="button-delete-submission">

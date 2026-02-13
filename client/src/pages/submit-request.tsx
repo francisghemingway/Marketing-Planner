@@ -1,3 +1,4 @@
+import { useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -28,9 +29,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WORK_TYPES, SCOPE_OPTIONS, FUNCTIONS, STATUS_OPTIONS } from "@/lib/constants";
-import { ArrowLeft, Send, Palette, Mail, Globe } from "lucide-react";
+import { ArrowLeft, Send, Plus, Palette, Mail, Globe } from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
-import type { Department } from "@shared/schema";
+import type { Department, Submission } from "@shared/schema";
 
 const formSchema = z.object({
   departmentId: z.string().min(1, "Please select a department"),
@@ -57,11 +58,18 @@ const functionIcons: Record<string, typeof Palette> = {
 
 export default function SubmitRequest() {
   const { toast } = useToast();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const { selectedDeptId, isAdmin } = useDepartment();
+
+  const duplicateId = new URLSearchParams(window.location.search).get("duplicate");
 
   const { data: departments, isLoading: deptsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
+  });
+
+  const { data: duplicateSource } = useQuery<Submission>({
+    queryKey: ["/api/submissions", duplicateId],
+    enabled: !!duplicateId,
   });
 
   const form = useForm<FormValues>({
@@ -82,7 +90,30 @@ export default function SubmitRequest() {
     },
   });
 
+  const hasPrefilled = useRef(false);
+  useEffect(() => {
+    if (duplicateSource && !hasPrefilled.current) {
+      hasPrefilled.current = true;
+      form.reset({
+        departmentId: selectedDeptId && !isAdmin ? selectedDeptId : duplicateSource.departmentId,
+        activity: duplicateSource.activity,
+        deliveryDate: duplicateSource.deliveryDate,
+        workType: duplicateSource.workType,
+        scope: duplicateSource.scope,
+        functionsRequired: duplicateSource.functionsRequired,
+        status: duplicateSource.status,
+        emailDetails: duplicateSource.emailDetails ?? "",
+        webDetails: duplicateSource.webDetails ?? "",
+        studioDetails: duplicateSource.studioDetails ?? "",
+        generalNotes: duplicateSource.generalNotes ?? "",
+        submittedBy: duplicateSource.submittedBy ?? "",
+      });
+    }
+  }, [duplicateSource]);
+
   const selectedFunctions = form.watch("functionsRequired");
+  const addAnotherRef = useRef(false);
+  const submitCountRef = useRef(0);
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
@@ -91,16 +122,48 @@ export default function SubmitRequest() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
-      toast({ title: "Request submitted", description: "Your planning request has been saved." });
-      navigate("/submissions");
+      submitCountRef.current += 1;
+      if (addAnotherRef.current) {
+        const keepDept = form.getValues("departmentId");
+        const keepName = form.getValues("submittedBy");
+        form.reset({
+          departmentId: keepDept,
+          activity: "",
+          deliveryDate: "",
+          workType: "",
+          scope: "",
+          functionsRequired: [],
+          status: "",
+          emailDetails: "",
+          webDetails: "",
+          studioDetails: "",
+          generalNotes: "",
+          submittedBy: keepName,
+        });
+        addAnotherRef.current = false;
+        toast({
+          title: "Request submitted",
+          description: `Saved! (${submitCountRef.current} submitted this session) - form ready for your next request.`,
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        toast({ title: "Request submitted", description: "Your planning request has been saved." });
+        navigate("/submissions");
+      }
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
+      addAnotherRef.current = false;
     },
   });
 
   function onSubmit(values: FormValues) {
     mutation.mutate(values);
+  }
+
+  function onSubmitAndAddAnother() {
+    addAnotherRef.current = true;
+    form.handleSubmit(onSubmit)();
   }
 
   if (deptsLoading) {
@@ -122,9 +185,13 @@ export default function SubmitRequest() {
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back
         </Button>
-        <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">New Planning Request</h1>
+        <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">
+          {duplicateId ? "Duplicate Planning Request" : "New Planning Request"}
+        </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Submit your project requirements for Marketing Services support
+          {duplicateId
+            ? "This form has been pre-filled from an existing request. Make any changes and submit."
+            : "Submit your project requirements for Marketing Services support"}
         </p>
       </div>
 
@@ -475,12 +542,28 @@ export default function SubmitRequest() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-3 flex-wrap">
             <Button type="button" variant="outline" onClick={() => navigate("/")} data-testid="button-cancel">
               Cancel
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={mutation.isPending}
+              onClick={onSubmitAndAddAnother}
+              data-testid="button-submit-another"
+            >
+              {mutation.isPending && addAnotherRef.current ? (
+                "Submitting..."
+              ) : (
+                <>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Submit & Add Another
+                </>
+              )}
+            </Button>
             <Button type="submit" disabled={mutation.isPending} data-testid="button-submit">
-              {mutation.isPending ? (
+              {mutation.isPending && !addAnotherRef.current ? (
                 "Submitting..."
               ) : (
                 <>
