@@ -1,0 +1,245 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Link } from "wouter";
+import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe } from "lucide-react";
+import type { Submission, Department } from "@shared/schema";
+
+export default function Dashboard() {
+  const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
+    queryKey: ["/api/submissions"],
+  });
+
+  const { data: departments, isLoading: deptsLoading } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  const isLoading = subsLoading || deptsLoading;
+
+  const totalSubmissions = submissions?.length ?? 0;
+  const confirmedCount = submissions?.filter((s) => s.status === "Confirmed").length ?? 0;
+  const tentativeCount = submissions?.filter((s) => s.status === "Tentative").length ?? 0;
+
+  const functionCounts = {
+    Studio: submissions?.filter((s) => s.functionsRequired.includes("Studio")).length ?? 0,
+    Email: submissions?.filter((s) => s.functionsRequired.includes("Email")).length ?? 0,
+    Web: submissions?.filter((s) => s.functionsRequired.includes("Web")).length ?? 0,
+  };
+
+  const deptMap = new Map(departments?.map((d) => [d.id, d]) ?? []);
+
+  const recentSubmissions = submissions
+    ?.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5);
+
+  const deptSubmissionCounts = departments?.map((dept) => ({
+    dept,
+    count: submissions?.filter((s) => s.departmentId === dept.id).length ?? 0,
+  })).sort((a, b) => b.count - a.count) ?? [];
+
+  return (
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-dashboard-title">Planning Dashboard</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Marketing Services support planning overview
+          </p>
+        </div>
+        <Link href="/submit">
+          <Button data-testid="button-new-request">
+            <Plus className="h-4 w-4 mr-2" />
+            New Request
+          </Button>
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-5">
+                <Skeleton className="h-4 w-24 mb-3" />
+                <Skeleton className="h-8 w-16" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                  <FileText className="h-4 w-4" />
+                  <span className="text-sm font-medium">Total Requests</span>
+                </div>
+                <p className="text-3xl font-bold" data-testid="text-total-requests">{totalSubmissions}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                  <CheckCircle className="h-4 w-4" />
+                  <span className="text-sm font-medium">Confirmed</span>
+                </div>
+                <p className="text-3xl font-bold" data-testid="text-confirmed-count">{confirmedCount}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                  <Clock className="h-4 w-4" />
+                  <span className="text-sm font-medium">Tentative</span>
+                </div>
+                <p className="text-3xl font-bold" data-testid="text-tentative-count">{tentativeCount}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                  <span className="text-sm font-medium">Departments</span>
+                </div>
+                <p className="text-3xl font-bold" data-testid="text-dept-count">{departments?.length ?? 0}</p>
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
+              <Palette className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Studio</p>
+              <p className="text-xl font-bold" data-testid="text-studio-count">{functionCounts.Studio}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
+              <Mail className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Email</p>
+              <p className="text-xl font-bold" data-testid="text-email-count">{functionCounts.Email}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
+              <Globe className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Web</p>
+              <p className="text-xl font-bold" data-testid="text-web-count">{functionCounts.Web}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardContent className="p-5">
+            <h2 className="text-base font-semibold mb-4" data-testid="text-recent-heading">Recent Submissions</h2>
+            {isLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <Skeleton className="h-10 w-10 rounded-md" />
+                    <div className="flex-1 space-y-1">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : recentSubmissions && recentSubmissions.length > 0 ? (
+              <div className="space-y-3">
+                {recentSubmissions.map((sub) => {
+                  const dept = deptMap.get(sub.departmentId);
+                  return (
+                    <div
+                      key={sub.id}
+                      className="flex items-start gap-3 p-3 rounded-md bg-muted/40"
+                      data-testid={`card-submission-${sub.id}`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{sub.activity}</p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className="text-xs text-muted-foreground">{dept?.name}</span>
+                          <Badge variant="secondary" className="text-xs">
+                            {sub.status}
+                          </Badge>
+                          {sub.functionsRequired.map((fn) => (
+                            <Badge key={fn} variant="outline" className="text-xs">
+                              {fn}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        {sub.deliveryDate}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No submissions yet</p>
+                <Link href="/submit">
+                  <Button variant="outline" className="mt-3" data-testid="button-first-request">
+                    Submit your first request
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <h2 className="text-base font-semibold mb-4" data-testid="text-dept-breakdown-heading">By Department</h2>
+            {isLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-8 w-full" />
+                ))}
+              </div>
+            ) : deptSubmissionCounts.length > 0 ? (
+              <div className="space-y-2">
+                {deptSubmissionCounts.map(({ dept, count }) => {
+                  const maxCount = deptSubmissionCounts[0]?.count || 1;
+                  const percentage = maxCount > 0 ? (count / maxCount) * 100 : 0;
+                  return (
+                    <div key={dept.id} className="flex items-center gap-3" data-testid={`row-dept-${dept.id}`}>
+                      <span className="text-sm w-36 truncate text-muted-foreground">{dept.name}</span>
+                      <div className="flex-1 h-6 bg-muted/40 rounded-md overflow-visible relative">
+                        <div
+                          className="h-full bg-primary/20 rounded-md transition-all duration-500"
+                          style={{ width: `${Math.max(percentage, 2)}%` }}
+                        />
+                      </div>
+                      <span className="text-sm font-medium w-8 text-right tabular-nums">{count}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">
+                No department data available
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

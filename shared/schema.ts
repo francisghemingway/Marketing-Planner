@@ -1,18 +1,35 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+export const departments = pgTable("departments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  name: text("name").notNull().unique(),
+  division: text("division").notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertDepartmentSchema = createInsertSchema(departments).omit({ id: true });
+export type InsertDepartment = z.infer<typeof insertDepartmentSchema>;
+export type Department = typeof departments.$inferSelect;
+
+export const submissions = pgTable("submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  departmentId: varchar("department_id").notNull(),
+  activity: text("activity").notNull(),
+  deliveryDate: text("delivery_date").notNull(),
+  workType: text("work_type").notNull(),
+  scope: text("scope").notNull(),
+  functionsRequired: text("functions_required").array().notNull(),
+  status: text("status").notNull(),
+  emailDetails: text("email_details"),
+  webDetails: text("web_details"),
+  studioDetails: text("studio_details"),
+  generalNotes: text("general_notes"),
+  submittedBy: text("submitted_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const insertSubmissionSchema = createInsertSchema(submissions).omit({ id: true, createdAt: true });
+export type InsertSubmission = z.infer<typeof insertSubmissionSchema>;
+export type Submission = typeof submissions.$inferSelect;

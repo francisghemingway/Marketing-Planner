@@ -1,38 +1,58 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  type Department, type InsertDepartment,
+  type Submission, type InsertSubmission,
+  departments, submissions,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getDepartments(): Promise<Department[]>;
+  getDepartment(id: string): Promise<Department | undefined>;
+  createDepartment(dept: InsertDepartment): Promise<Department>;
+  getSubmissions(): Promise<Submission[]>;
+  getSubmission(id: string): Promise<Submission | undefined>;
+  getSubmissionsByDepartment(departmentId: string): Promise<Submission[]>;
+  createSubmission(sub: InsertSubmission): Promise<Submission>;
+  deleteSubmission(id: string): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getDepartments(): Promise<Department[]> {
+    return db.select().from(departments);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getDepartment(id: string): Promise<Department | undefined> {
+    const [dept] = await db.select().from(departments).where(eq(departments.id, id));
+    return dept;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createDepartment(dept: InsertDepartment): Promise<Department> {
+    const [created] = await db.insert(departments).values(dept).returning();
+    return created;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getSubmissions(): Promise<Submission[]> {
+    return db.select().from(submissions);
+  }
+
+  async getSubmission(id: string): Promise<Submission | undefined> {
+    const [sub] = await db.select().from(submissions).where(eq(submissions.id, id));
+    return sub;
+  }
+
+  async getSubmissionsByDepartment(departmentId: string): Promise<Submission[]> {
+    return db.select().from(submissions).where(eq(submissions.departmentId, departmentId));
+  }
+
+  async createSubmission(sub: InsertSubmission): Promise<Submission> {
+    const [created] = await db.insert(submissions).values(sub).returning();
+    return created;
+  }
+
+  async deleteSubmission(id: string): Promise<void> {
+    await db.delete(submissions).where(eq(submissions.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
