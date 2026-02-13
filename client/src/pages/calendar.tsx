@@ -29,6 +29,15 @@ const FULL_MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
+const SHORT_MONTH_NAMES = [
+  "jan", "feb", "mar", "apr", "may", "jun",
+  "jul", "aug", "sep", "oct", "nov", "dec",
+];
+
+const SHORT_MONTH_ALT: Record<string, number> = {
+  sept: 8, augst: 7,
+};
+
 interface ParsedDateRange {
   startMonth: number;
   startYear: number;
@@ -36,14 +45,95 @@ interface ParsedDateRange {
   endYear: number;
 }
 
-function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
-  const s = dateStr.trim();
+function findMonth(str: string): number {
+  const s = str.toLowerCase().replace(/[?.!,]/g, "");
+  const fullIdx = FULL_MONTH_NAMES.findIndex(m => m.toLowerCase() === s);
+  if (fullIdx !== -1) return fullIdx;
+  const shortIdx = SHORT_MONTH_NAMES.findIndex(m => m === s);
+  if (shortIdx !== -1) return shortIdx;
+  if (s in SHORT_MONTH_ALT) return SHORT_MONTH_ALT[s];
+  return -1;
+}
 
-  for (let i = 0; i < FULL_MONTH_NAMES.length; i++) {
-    const monthRegex = new RegExp(`^${FULL_MONTH_NAMES[i]}\\s+(\\d{4})$`, "i");
-    const match = s.match(monthRegex);
-    if (match) {
-      return { startMonth: i, startYear: parseInt(match[1]), endMonth: i, endYear: parseInt(match[1]) };
+function fyQuarterToMonths(q: number, fyStartYear: number): ParsedDateRange {
+  const FY_Q_START = [3, 6, 9, 0];
+  const sm = FY_Q_START[q - 1];
+  const em = (sm + 2) % 12;
+  const sy = q <= 3 ? fyStartYear : fyStartYear + 1;
+  const ey = em < sm ? sy + 1 : sy;
+  return { startMonth: sm, startYear: sy, endMonth: em, endYear: ey };
+}
+
+function fyQuarterRange(startQ: number, endQ: number, fyStartYear: number): ParsedDateRange {
+  const start = fyQuarterToMonths(startQ, fyStartYear);
+  const end = fyQuarterToMonths(endQ, endQ < startQ ? fyStartYear + 1 : fyStartYear);
+  return { startMonth: start.startMonth, startYear: start.startYear, endMonth: end.endMonth, endYear: end.endYear };
+}
+
+function parseFYString(s: string): number | null {
+  let m;
+  m = s.match(/(\d{2})\/(\d{2})/);
+  if (m) return 2000 + parseInt(m[1]);
+  m = s.match(/(\d{4})[-–](\d{2,4})/);
+  if (m) return parseInt(m[1]);
+  m = s.match(/(\d{4})/);
+  if (m) return parseInt(m[1]);
+  return null;
+}
+
+function getCurrentFY(): number {
+  const now = new Date();
+  return now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+const DEFAULT_FY = getCurrentFY();
+
+function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
+  let s = dateStr.trim();
+  s = s.replace(/\?$/g, "");
+
+  if (/^TBC$/i.test(s)) return null;
+  if (/^Whenever\b/i.test(s)) return null;
+  if (/^As required\b/i.test(s)) return null;
+  if (/^To be decided\b/i.test(s)) return null;
+  if (/^reviewing as part of/i.test(s)) return null;
+  if (/^Studio to support/i.test(s)) return null;
+  if (/^TBC - Anticipate/i.test(s)) return null;
+
+  let m;
+
+  m = s.match(/^(\w+)\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\d{4})$/i);
+  if (m) {
+    const mi = findMonth(m[1]);
+    if (mi !== -1) return { startMonth: mi, startYear: parseInt(m[3]), endMonth: mi, endYear: parseInt(m[3]) };
+  }
+
+  m = s.match(/^(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const mi = findMonth(m[1]);
+    if (mi !== -1) {
+      const yr = parseInt(m[2]);
+      return { startMonth: mi, startYear: yr, endMonth: mi, endYear: yr };
+    }
+  }
+
+  m = s.match(/^(\w+)\s*(\d{2})\s*[-–]\s*(\w+)\s*(\d{2})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[3]);
+    if (sm !== -1 && em !== -1) {
+      const sy = 2000 + parseInt(m[2]);
+      const ey = 2000 + parseInt(m[4]);
+      return { startMonth: sm, startYear: sy, endMonth: em, endYear: ey };
+    }
+  }
+
+  m = s.match(/^(\w+)\s+(\d{4})\s*[-–]\s*(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[3]);
+    if (sm !== -1 && em !== -1) {
+      return { startMonth: sm, startYear: parseInt(m[2]), endMonth: em, endYear: parseInt(m[4]) };
     }
   }
 
@@ -60,53 +150,257 @@ function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
     }
   }
 
-  const monthYearRangeRegex = /^(\w+)\s+(\d{4})\s*[-–]\s*(\w+)\s+(\d{4})$/i;
-  const myrMatch = s.match(monthYearRangeRegex);
-  if (myrMatch) {
-    const sm = FULL_MONTH_NAMES.findIndex(m => m.toLowerCase() === myrMatch[1].toLowerCase());
-    const em = FULL_MONTH_NAMES.findIndex(m => m.toLowerCase() === myrMatch[3].toLowerCase());
+  m = s.match(/^(\w+)\s*\/\s*(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
     if (sm !== -1 && em !== -1) {
-      return { startMonth: sm, startYear: parseInt(myrMatch[2]), endMonth: em, endYear: parseInt(myrMatch[4]) };
+      const yr = parseInt(m[3]);
+      return { startMonth: sm, startYear: yr, endMonth: em, endYear: em < sm ? yr + 1 : yr };
     }
   }
 
-  const quarterMatch = s.match(/^Q([1-4])\s+(\d{4})(?:\s*[-–]\s*\d{2,4})?$/i);
-  if (quarterMatch) {
-    const q = parseInt(quarterMatch[1]);
-    const year = parseInt(quarterMatch[2]);
-    const startMonth = (q - 1) * 3;
-    return { startMonth, startYear: year, endMonth: startMonth + 2, endYear: year };
-  }
-
-  const quarterAltMatch = s.match(/^Q([1-4])\s+(\d{4})-(\d{2,4})$/i);
-  if (quarterAltMatch) {
-    const q = parseInt(quarterAltMatch[1]);
-    let year = parseInt(quarterAltMatch[2]);
-    if (q >= 1 && q <= 2) {
-      year = parseInt(quarterAltMatch[3].length === 2 ? quarterAltMatch[2].substring(0, 2) + quarterAltMatch[3] : quarterAltMatch[3]);
+  m = s.match(/^(\w+)\s*\/\s*(\w+)$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
+    if (sm !== -1 && em !== -1) {
+      return { startMonth: sm, startYear: DEFAULT_FY, endMonth: em, endYear: em < sm ? DEFAULT_FY + 1 : DEFAULT_FY };
     }
-    const startMonth = (q - 1) * 3 + 3;
-    const sm = startMonth % 12;
-    const sy = q >= 3 ? parseInt(quarterAltMatch[2]) : year;
-    return { startMonth: sm, startYear: sy, endMonth: (sm + 2) % 12, endYear: (sm + 2) >= 12 ? sy + 1 : sy };
   }
 
-  if (/year\s*round/i.test(s) || /ongoing/i.test(s)) {
-    const now = new Date();
-    return { startMonth: now.getMonth(), startYear: now.getFullYear(), endMonth: (now.getMonth() + 11) % 12, endYear: now.getFullYear() + 1 };
+  m = s.match(/^(\w+)\s*\d*(?:st|nd|rd|th)?\s+(\d{4})\s+and\s+\d+\s+(\w+)\s+(\d{4})/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[3]);
+    if (sm !== -1 && em !== -1) {
+      return { startMonth: sm, startYear: parseInt(m[2]), endMonth: em, endYear: parseInt(m[4]) };
+    }
+  }
+
+  m = s.match(/^(\w+)\s+and\s+(\w+)\s+(\d{2,4})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
+    if (sm !== -1 && em !== -1) {
+      const yr = m[3].length === 2 ? 2000 + parseInt(m[3]) : parseInt(m[3]);
+      return { startMonth: sm, startYear: yr, endMonth: em, endYear: yr };
+    }
+  }
+
+  m = s.match(/^(?:Through\s+)?(\w+)\s*[-–]\s*(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
+    if (sm !== -1 && em !== -1) {
+      const yr = parseInt(m[3]);
+      return { startMonth: sm, startYear: yr, endMonth: em, endYear: em < sm ? yr + 1 : yr };
+    }
+  }
+
+  m = s.match(/^End\s+(\w+)\s+(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
+    if (sm !== -1 && em !== -1) {
+      const yr = parseInt(m[3]);
+      return { startMonth: sm, startYear: yr, endMonth: em, endYear: em < sm ? yr + 1 : yr };
+    }
+  }
+
+  m = s.match(/^(\w+)\s*\/\s*(\w+)\s+(\d{4})(?:.*(?:launch|Sept|Aug|Jul|Jun|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May))/i);
+  if (m) {
+    const sm = findMonth(m[1]);
+    const em = findMonth(m[2]);
+    if (sm !== -1 && em !== -1) {
+      const yr = parseInt(m[3]);
+      return { startMonth: sm, startYear: yr, endMonth: em, endYear: em < sm ? yr + 1 : yr };
+    }
+  }
+
+  m = s.match(/^FY\s+(\d{4})[-–](\d{2,4})\s+Q([1-4])(?:\s+(?:or|and)\s+Q([1-4]))?/i);
+  if (m) {
+    const fy = parseInt(m[1]);
+    const q1 = parseInt(m[3]);
+    const q2 = m[4] ? parseInt(m[4]) : q1;
+    return fyQuarterRange(q1, q2, fy);
+  }
+
+  m = s.match(/^FY\s+(\d{4})[-–](\d{2,4})\s+Q([1-4])\s+(?:or beyond|and onwards|onwards)/i);
+  if (m) {
+    const fy = parseInt(m[1]);
+    const q = parseInt(m[3]);
+    return fyQuarterRange(q, 4, fy);
+  }
+
+  m = s.match(/^(\d{2})\/(\d{2})\s+(?:during the year|Q([1-4])(?:\s+(?:or|and)\s+Q([1-4]))?(?:\s+(?:latest|onwards))?)/i);
+  if (m) {
+    const fy = 2000 + parseInt(m[1]);
+    if (m[3]) {
+      const q1 = parseInt(m[3]);
+      const q2 = m[4] ? parseInt(m[4]) : q1;
+      return fyQuarterRange(q1, q2, fy);
+    }
+    return { startMonth: 3, startYear: fy, endMonth: 2, endYear: fy + 1 };
+  }
+
+  m = s.match(/^(\d{2})\/(\d{2})\s+Q([1-4])\s+(?:or\s+Q([1-4]))?/i);
+  if (m) {
+    const fy = 2000 + parseInt(m[1]);
+    const q1 = parseInt(m[3]);
+    const q2 = m[4] ? parseInt(m[4]) : q1;
+    return fyQuarterRange(q1, q2, fy);
+  }
+
+  m = s.match(/^Q([1-4])\s+(\d{2})[-\/](\d{2})(?:\s+(?:to|[-–])\s+Q([1-4])\s+(\d{2})[-\/](\d{2}))?/i);
+  if (m) {
+    const fy1 = 2000 + parseInt(m[2]);
+    const q1 = parseInt(m[1]);
+    if (m[4]) {
+      const fy2 = 2000 + parseInt(m[5]);
+      const q2 = parseInt(m[4]);
+      const start = fyQuarterToMonths(q1, fy1);
+      const end = fyQuarterToMonths(q2, fy2);
+      return { startMonth: start.startMonth, startYear: start.startYear, endMonth: end.endMonth, endYear: end.endYear };
+    }
+    return fyQuarterToMonths(q1, fy1);
+  }
+
+  m = s.match(/^Q([1-4])\s+(\d{4})[-–](\d{2,4})$/i);
+  if (m) {
+    const fy = parseInt(m[2]);
+    return fyQuarterToMonths(parseInt(m[1]), fy);
+  }
+
+  m = s.match(/^Q([1-4])\s+(\d{4})$/i);
+  if (m) {
+    const fy = parseInt(m[2]);
+    return fyQuarterToMonths(parseInt(m[1]), fy);
+  }
+
+  m = s.match(/^Q([1-4])(?:\s*[-–]\s*Q?([1-4]))?$/i);
+  if (m) {
+    const q1 = parseInt(m[1]);
+    const q2 = m[2] ? parseInt(m[2]) : q1;
+    return fyQuarterRange(q1, q2, DEFAULT_FY);
+  }
+
+  m = s.match(/^Q([1-4])\s*\/\s*Q?([1-4])$/i);
+  if (m) {
+    return fyQuarterRange(parseInt(m[1]), parseInt(m[2]), DEFAULT_FY);
+  }
+
+  m = s.match(/^Q([1-4])\s*into\s*Q([1-4])$/i);
+  if (m) {
+    return fyQuarterRange(parseInt(m[1]), parseInt(m[2]), DEFAULT_FY);
+  }
+
+  m = s.match(/^Q([1-4])\s+and\s+Q([1-4])$/i);
+  if (m) {
+    return fyQuarterRange(parseInt(m[1]), parseInt(m[2]), DEFAULT_FY);
+  }
+
+  m = s.match(/^Q([1-4])\s*[-–]\s*(\w+)\s+(\d{4})$/i);
+  if (m) {
+    const q = parseInt(m[1]);
+    const em = findMonth(m[2]);
+    if (em !== -1) {
+      const start = fyQuarterToMonths(q, DEFAULT_FY);
+      return { startMonth: start.startMonth, startYear: start.startYear, endMonth: em, endYear: parseInt(m[3]) };
+    }
+  }
+
+  m = s.match(/^Q([1-4])\s*[-–]\s*(.+)$/i);
+  if (m) {
+    const q = parseInt(m[1]);
+    const extra = m[2];
+    const monthInExtra = extra.match(/(\w+)/);
+    if (monthInExtra) {
+      const mi = findMonth(monthInExtra[1]);
+      if (mi !== -1) {
+        const start = fyQuarterToMonths(q, DEFAULT_FY);
+        return { startMonth: mi, startYear: start.startYear, endMonth: mi, endYear: start.startYear };
+      }
+    }
+    return fyQuarterToMonths(q, DEFAULT_FY);
+  }
+
+  m = s.match(/^Q([1-4])\s+and\s+(?:FY\s+)?(\d{2})[-\/](\d{2})\s+Q([1-4])\s+onwards$/i);
+  if (m) {
+    const q1 = parseInt(m[1]);
+    const fy2 = 2000 + parseInt(m[2]);
+    const q2 = parseInt(m[4]);
+    const start = fyQuarterToMonths(q1, DEFAULT_FY);
+    const end = fyQuarterToMonths(q2, fy2);
+    return { startMonth: start.startMonth, startYear: start.startYear, endMonth: end.endMonth, endYear: end.endYear };
+  }
+
+  m = s.match(/^(\d{2})[-\/](\d{2})\s+Q([1-4])\s+and\s+(\d{2})[-\/](\d{2})\s+Q([1-4])$/i);
+  if (m) {
+    const fy1 = 2000 + parseInt(m[1]);
+    const fy2 = 2000 + parseInt(m[4]);
+    return fyQuarterRange(parseInt(m[3]), parseInt(m[6]), fy1 < fy2 ? fy1 : fy2);
+  }
+
+  m = s.match(/^(\w+)$/i);
+  if (m) {
+    const mi = findMonth(m[1]);
+    if (mi !== -1) {
+      const yr = mi >= 3 ? DEFAULT_FY : DEFAULT_FY + 1;
+      return { startMonth: mi, startYear: yr, endMonth: mi, endYear: yr };
+    }
+  }
+
+  if (/^(\d{4})$/i.test(s)) {
+    const yr = parseInt(s);
+    return { startMonth: 0, startYear: yr, endMonth: 11, endYear: yr };
+  }
+
+  if (/always\s*on|year\s*round|ongoing/i.test(s)) {
+    return { startMonth: 3, startYear: DEFAULT_FY, endMonth: 2, endYear: DEFAULT_FY + 1 };
   }
 
   if (/quarterly/i.test(s)) {
-    const now = new Date();
-    return { startMonth: now.getMonth(), startYear: now.getFullYear(), endMonth: (now.getMonth() + 11) % 12, endYear: now.getFullYear() + 1 };
+    return { startMonth: 3, startYear: DEFAULT_FY, endMonth: 2, endYear: DEFAULT_FY + 1 };
   }
 
-  const septMatch = s.match(/^(\w+)\s+(\d{4})$/i);
-  if (septMatch) {
-    const mi = FULL_MONTH_NAMES.findIndex(m => m.toLowerCase() === septMatch[1].toLowerCase());
+  const monthsFound: { month: number; year: number }[] = [];
+  const monthYearPattern = /(\w+)\s*(\d{4})/gi;
+  let myr;
+  while ((myr = monthYearPattern.exec(s)) !== null) {
+    const mi = findMonth(myr[1]);
+    if (mi !== -1) monthsFound.push({ month: mi, year: parseInt(myr[2]) });
+  }
+  if (monthsFound.length >= 2) {
+    const first = monthsFound[0];
+    const last = monthsFound[monthsFound.length - 1];
+    return { startMonth: first.month, startYear: first.year, endMonth: last.month, endYear: last.year };
+  }
+  if (monthsFound.length === 1) {
+    return { startMonth: monthsFound[0].month, startYear: monthsFound[0].year, endMonth: monthsFound[0].month, endYear: monthsFound[0].year };
+  }
+
+  const quarterInText = s.match(/Q([1-4])/i);
+  if (quarterInText) {
+    const fyStr = parseFYString(s);
+    const fy = fyStr ?? DEFAULT_FY;
+    return fyQuarterToMonths(parseInt(quarterInText[1]), fy);
+  }
+
+  const monthOnly = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/i;
+  const monthMatch = s.match(monthOnly);
+  if (monthMatch) {
+    const mi = findMonth(monthMatch[1]);
     if (mi !== -1) {
-      return { startMonth: mi, startYear: parseInt(septMatch[2]), endMonth: mi, endYear: parseInt(septMatch[2]) };
+      const yr = mi >= 3 ? DEFAULT_FY : DEFAULT_FY + 1;
+      return { startMonth: mi, startYear: yr, endMonth: mi, endYear: yr };
     }
+  }
+
+  if (/summer/i.test(s)) {
+    const yrMatch = s.match(/(\d{4})/);
+    const yr = yrMatch ? parseInt(yrMatch[1]) : DEFAULT_FY;
+    return { startMonth: 5, startYear: yr, endMonth: 7, endYear: yr };
   }
 
   return null;
@@ -259,10 +553,11 @@ export default function Calendar() {
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Confirmed">Confirmed</SelectItem>
                 <SelectItem value="Tentative">Tentative</SelectItem>
+                <SelectItem value="Denied">Denied</SelectItem>
               </SelectContent>
             </Select>
             <span className="text-sm text-muted-foreground ml-auto" data-testid="text-calendar-count">
-              {scheduled.length} scheduled, {unscheduled.length} unscheduled
+              {scheduled.length} scheduled{unscheduled.length > 0 ? `, ${unscheduled.length} unscheduled` : ""}
             </span>
           </div>
         </CardContent>
