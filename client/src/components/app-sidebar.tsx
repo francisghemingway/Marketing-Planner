@@ -1,6 +1,6 @@
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, FileText, ClipboardList, Plus, CalendarDays, Building2, Shield, LogOut } from "lucide-react";
+import { LayoutDashboard, FileText, ClipboardList, Plus, CalendarDays, Building2, Shield, LogOut, CheckSquare, Clock } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -14,15 +14,18 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDepartment } from "@/lib/department-context";
-import type { Department } from "@shared/schema";
+import type { Department, Submission } from "@shared/schema";
 
 const adminNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Approvals", url: "/approvals", icon: CheckSquare },
   { title: "All Submissions", url: "/submissions", icon: FileText },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Work Mapping", url: "/mapping", icon: ClipboardList },
+  { title: "Deadlines", url: "/deadlines", icon: Clock },
 ];
 
 const deptNavItems = [
@@ -37,6 +40,15 @@ export function AppSidebar() {
   const { data: departments } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
   });
+
+  const { data: allSubmissions } = useQuery<Submission[]>({
+    queryKey: ["/api/submissions"],
+    enabled: isAdmin,
+  });
+
+  const pendingCount = isAdmin
+    ? (allSubmissions?.filter((s) => s.approvalStatus === "pending").length ?? 0)
+    : 0;
 
   const currentDept = departments?.find((d) => d.id === selectedDeptId);
   const navItems = isAdmin ? adminNavItems : deptNavItems;
@@ -67,7 +79,7 @@ export function AppSidebar() {
             <Shield className="h-4 w-4 text-sidebar-primary flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-sidebar-foreground" data-testid="text-current-mode">Marketing Services Team</p>
-              <p className="text-[10px] text-sidebar-foreground/50">Planning View</p>
+              <p className="text-[10px] text-sidebar-foreground/50">Management View</p>
             </div>
           </div>
         ) : currentDept ? (
@@ -107,6 +119,9 @@ export function AppSidebar() {
                     <Link href={item.url} data-testid={`link-nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
                       <item.icon />
                       <span>{item.title}</span>
+                      {item.title === "Approvals" && pendingCount > 0 && (
+                        <Badge variant="destructive" className="ml-auto text-[10px] px-1.5 py-0">{pendingCount}</Badge>
+                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

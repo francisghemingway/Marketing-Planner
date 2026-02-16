@@ -220,6 +220,12 @@ export default function Submissions() {
                         <Badge variant={sub.workType === "BAU" ? "outline" : "secondary"} className="text-xs">
                           {sub.workType}
                         </Badge>
+                        {sub.approvalStatus === "pending" && (
+                          <Badge variant="secondary" className="text-xs">Pending Approval</Badge>
+                        )}
+                        {sub.approvalStatus === "sent_back" && (
+                          <Badge variant="destructive" className="text-xs">Sent Back</Badge>
+                        )}
                       </div>
                     </div>
                     <div className="flex gap-1">

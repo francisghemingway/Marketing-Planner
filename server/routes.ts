@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertSubmissionSchema } from "@shared/schema";
+import { insertSubmissionSchema, insertDeadlineSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -50,8 +50,68 @@ export async function registerRoutes(
     res.json(updated);
   });
 
+  app.patch("/api/submissions/:id/approve", async (req, res) => {
+    const existing = await storage.getSubmission(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Submission not found" });
+    const { adminNotes } = req.body || {};
+    const updated = await storage.updateSubmission(req.params.id, {
+      approvalStatus: "approved",
+      adminNotes: adminNotes || null,
+    });
+    res.json(updated);
+  });
+
+  app.patch("/api/submissions/:id/send-back", async (req, res) => {
+    const existing = await storage.getSubmission(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Submission not found" });
+    const { adminNotes } = req.body || {};
+    if (!adminNotes) {
+      return res.status(400).json({ message: "Please provide feedback notes when sending back a request." });
+    }
+    const updated = await storage.updateSubmission(req.params.id, {
+      approvalStatus: "sent_back",
+      adminNotes,
+    });
+    res.json(updated);
+  });
+
   app.delete("/api/submissions/:id", async (req, res) => {
     await storage.deleteSubmission(req.params.id);
+    res.status(204).send();
+  });
+
+  app.get("/api/deadlines", async (_req, res) => {
+    const deadlines = await storage.getDeadlines();
+    res.json(deadlines);
+  });
+
+  app.get("/api/deadlines/active", async (_req, res) => {
+    const deadlines = await storage.getActiveDeadlines();
+    res.json(deadlines);
+  });
+
+  app.post("/api/deadlines", async (req, res) => {
+    const parsed = insertDeadlineSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.message });
+    }
+    const deadline = await storage.createDeadline(parsed.data);
+    res.status(201).json(deadline);
+  });
+
+  app.patch("/api/deadlines/:id", async (req, res) => {
+    const existing = await storage.getDeadline(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Deadline not found" });
+    const parsed = insertDeadlineSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.message });
+    }
+    const updated = await storage.updateDeadline(req.params.id, parsed.data);
+    res.json(updated);
+  });
+
+  app.delete("/api/deadlines/:id", async (req, res) => {
+    await storage.deleteDeadline(req.params.id);
     res.status(204).send();
   });
 

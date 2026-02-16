@@ -1,10 +1,11 @@
 import {
   type Department, type InsertDepartment,
   type Submission, type InsertSubmission,
-  departments, submissions,
+  type PlanningDeadline, type InsertDeadline,
+  departments, submissions, planningDeadlines,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   getDepartments(): Promise<Department[]>;
@@ -16,6 +17,12 @@ export interface IStorage {
   createSubmission(sub: InsertSubmission): Promise<Submission>;
   updateSubmission(id: string, sub: Partial<InsertSubmission>): Promise<Submission | undefined>;
   deleteSubmission(id: string): Promise<void>;
+  getDeadlines(): Promise<PlanningDeadline[]>;
+  getDeadline(id: string): Promise<PlanningDeadline | undefined>;
+  getActiveDeadlines(): Promise<PlanningDeadline[]>;
+  createDeadline(deadline: InsertDeadline): Promise<PlanningDeadline>;
+  updateDeadline(id: string, deadline: Partial<InsertDeadline>): Promise<PlanningDeadline | undefined>;
+  deleteDeadline(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -52,12 +59,39 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateSubmission(id: string, sub: Partial<InsertSubmission>): Promise<Submission | undefined> {
-    const [updated] = await db.update(submissions).set(sub).where(eq(submissions.id, id)).returning();
+    const [updated] = await db.update(submissions).set({ ...sub, updatedAt: new Date() }).where(eq(submissions.id, id)).returning();
     return updated;
   }
 
   async deleteSubmission(id: string): Promise<void> {
     await db.delete(submissions).where(eq(submissions.id, id));
+  }
+
+  async getDeadlines(): Promise<PlanningDeadline[]> {
+    return db.select().from(planningDeadlines);
+  }
+
+  async getDeadline(id: string): Promise<PlanningDeadline | undefined> {
+    const [d] = await db.select().from(planningDeadlines).where(eq(planningDeadlines.id, id));
+    return d;
+  }
+
+  async getActiveDeadlines(): Promise<PlanningDeadline[]> {
+    return db.select().from(planningDeadlines).where(eq(planningDeadlines.isActive, true));
+  }
+
+  async createDeadline(deadline: InsertDeadline): Promise<PlanningDeadline> {
+    const [created] = await db.insert(planningDeadlines).values(deadline).returning();
+    return created;
+  }
+
+  async updateDeadline(id: string, deadline: Partial<InsertDeadline>): Promise<PlanningDeadline | undefined> {
+    const [updated] = await db.update(planningDeadlines).set(deadline).where(eq(planningDeadlines.id, id)).returning();
+    return updated;
+  }
+
+  async deleteDeadline(id: string): Promise<void> {
+    await db.delete(planningDeadlines).where(eq(planningDeadlines.id, id));
   }
 }
 

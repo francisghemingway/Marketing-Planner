@@ -15,14 +15,18 @@ import Submissions from "@/pages/submissions";
 import WorkMapping from "@/pages/work-mapping";
 import DepartmentSelect from "@/pages/department-select";
 import Calendar from "@/pages/calendar";
+import Approvals from "@/pages/approvals";
+import Deadlines from "@/pages/deadlines";
 
 function AdminRouter() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/approvals" component={Approvals} />
       <Route path="/submissions" component={Submissions} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/mapping" component={WorkMapping} />
+      <Route path="/deadlines" component={Deadlines} />
       <Route component={NotFound} />
     </Switch>
   );

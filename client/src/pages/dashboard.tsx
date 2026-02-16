@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
-import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe } from "lucide-react";
+import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe, AlertCircle } from "lucide-react";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Dashboard() {
@@ -21,6 +21,7 @@ export default function Dashboard() {
   const totalSubmissions = submissions?.length ?? 0;
   const confirmedCount = submissions?.filter((s) => s.status === "Confirmed").length ?? 0;
   const tentativeCount = submissions?.filter((s) => s.status === "Tentative").length ?? 0;
+  const pendingApprovalCount = submissions?.filter((s) => s.approvalStatus === "pending").length ?? 0;
 
   const functionCounts = {
     Studio: submissions?.filter((s) => s.functionsRequired.includes("Studio")).length ?? 0,
@@ -89,14 +90,17 @@ export default function Dashboard() {
                 <p className="text-3xl font-bold" data-testid="text-tentative-count">{tentativeCount}</p>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-5">
-                <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                  <span className="text-sm font-medium">Departments</span>
-                </div>
-                <p className="text-3xl font-bold" data-testid="text-dept-count">{departments?.length ?? 0}</p>
-              </CardContent>
-            </Card>
+            <Link href="/approvals">
+              <Card className={pendingApprovalCount > 0 ? "hover-elevate cursor-pointer border-amber-500/30" : ""}>
+                <CardContent className="p-5">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                    <AlertCircle className="h-4 w-4" />
+                    <span className="text-sm font-medium">Pending Approval</span>
+                  </div>
+                  <p className={`text-3xl font-bold ${pendingApprovalCount > 0 ? "text-amber-600 dark:text-amber-400" : ""}`} data-testid="text-pending-count">{pendingApprovalCount}</p>
+                </CardContent>
+              </Card>
+            </Link>
           </>
         )}
       </div>

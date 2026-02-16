@@ -16,20 +16,30 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 ### Department Users
 - Select department on landing page (stored in localStorage)
 - Simple sidebar: "My Submissions" + "New Request"
-- Home page shows their own submissions list with duplicate/delete actions
-- Submit form with department auto-filled and locked
+- Home page shows their own submissions organized by status (sent back, pending approval, approved)
+- Deadline countdown banners showing when submission windows close
+- Submit form with department auto-filled and locked, auto-detects if outside deadline window
 - "Submit & Add Another" for rapid bulk entry
 
 ### Marketing Services Team (Admin)
 - Click "Marketing Services Team Login" on landing page
-- Full sidebar: Dashboard, All Submissions, Calendar, Work Mapping
-- Dashboard with stats across all departments (total, confirmed, tentative, by function)
+- Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Work Mapping, Deadlines
+- Dashboard with stats across all departments (total, confirmed, tentative, pending approval, by function)
+- Approvals: Queue for reviewing, approving, or sending back late submissions with feedback notes
 - Calendar: 12-month Gantt-style timeline with dept/function/status filters
 - Work Mapping: submissions grouped by department in table format
 - All Submissions: filterable/searchable with detail dialogs
+- Deadlines: Manage quarterly submission windows by financial year
+
+## Approval Workflow
+- Submissions within deadline window are auto-approved (approvalStatus = "approved")
+- Submissions outside deadline window get approvalStatus = "pending" and require admin review
+- Admin can approve or send back submissions with feedback notes (adminNotes)
+- Sent back submissions appear in department user's home page for revision
+- UK financial year (April-March): Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar
 
 ## Project Structure
-- `shared/schema.ts` - Drizzle schema for departments and submissions
+- `shared/schema.ts` - Drizzle schema for departments, submissions, and planning_deadlines
 - `server/db.ts` - Database connection
 - `server/storage.ts` - Storage layer (DatabaseStorage class)
 - `server/routes.ts` - API routes
@@ -37,21 +47,34 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - `client/src/App.tsx` - Two routers: AdminRouter and DeptRouter
 - `client/src/lib/department-context.tsx` - Department/admin context with localStorage
 - `client/src/pages/department-select.tsx` - Landing page for dept/admin selection
-- `client/src/pages/department-home.tsx` - Department user home (their submissions)
-- `client/src/pages/submit-request.tsx` - Request form with duplicate & add-another support
-- `client/src/pages/dashboard.tsx` - Admin planning dashboard
-- `client/src/pages/submissions.tsx` - Admin all-submissions view
+- `client/src/pages/department-home.tsx` - Department user home (their submissions, organized by approval status)
+- `client/src/pages/submit-request.tsx` - Request form with duplicate, edit & add-another support
+- `client/src/pages/dashboard.tsx` - Admin planning dashboard with pending approval count
+- `client/src/pages/submissions.tsx` - Admin all-submissions view with approval status badges
 - `client/src/pages/calendar.tsx` - Admin calendar planning view
 - `client/src/pages/work-mapping.tsx` - Admin work mapping table
-- `client/src/components/app-sidebar.tsx` - Context-aware sidebar (dept vs admin nav)
+- `client/src/pages/approvals.tsx` - Admin approval queue for reviewing late submissions
+- `client/src/pages/deadlines.tsx` - Admin deadline management by financial year
+- `client/src/components/app-sidebar.tsx` - Context-aware sidebar (dept vs admin nav, pending count badge)
 
 ## Departments
 Brand, CT&LS, EDI, Finance, Fundraising, Marketing, Patient Information, Patient Services, People Team, PPA, Register Development, Strategy & Planning, Youth & Supporter
 
+## Database Schema
+- **submissions**: id, departmentId, activity, deliveryDate, workType, scope, functionsRequired, status, approvalStatus (approved/pending/sent_back), adminNotes, emailDetails, webDetails, studioDetails, generalNotes, submittedBy, createdAt, updatedAt
+- **departments**: id, name, division
+- **planning_deadlines**: id, quarter (Q1-Q4), financialYear, deadlineDate, description, isActive, createdAt
+
 ## API Endpoints
 - GET /api/departments - List all departments
 - GET /api/departments/:id - Get single department
-- GET /api/submissions - List all submissions
+- GET /api/submissions - List all submissions (filterable by departmentId query param)
 - GET /api/submissions/:id - Get single submission
 - POST /api/submissions - Create new submission
+- PATCH /api/submissions/:id - Update submission (including approval status changes)
 - DELETE /api/submissions/:id - Delete submission
+- GET /api/deadlines - List all deadlines
+- GET /api/deadlines/active - Get currently active deadlines
+- POST /api/deadlines - Create deadline
+- PATCH /api/deadlines/:id - Update deadline
+- DELETE /api/deadlines/:id - Delete deadline

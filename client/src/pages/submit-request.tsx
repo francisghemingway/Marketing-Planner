@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import {
   Form,
   FormControl,
@@ -29,9 +30,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WORK_TYPES, SCOPE_OPTIONS, FUNCTIONS, STATUS_OPTIONS } from "@/lib/constants";
-import { ArrowLeft, Send, Plus, Palette, Mail, Globe } from "lucide-react";
+import { ArrowLeft, Send, Plus, Palette, Mail, Globe, Clock, Info } from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
-import type { Department, Submission } from "@shared/schema";
+import type { Department, Submission, PlanningDeadline } from "@shared/schema";
 
 const formSchema = z.object({
   departmentId: z.string().min(1, "Please select a department"),
@@ -56,6 +57,44 @@ const functionIcons: Record<string, typeof Palette> = {
   Web: Globe,
 };
 
+function getCurrentQuarter(): { quarter: string; financialYear: string } {
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
+
+  if (month >= 4 && month <= 6) {
+    return { quarter: "Q1", financialYear: `${year}/${year + 1}` };
+  } else if (month >= 7 && month <= 9) {
+    return { quarter: "Q2", financialYear: `${year}/${year + 1}` };
+  } else if (month >= 10 && month <= 12) {
+    return { quarter: "Q3", financialYear: `${year}/${year + 1}` };
+  } else {
+    return { quarter: "Q4", financialYear: `${year - 1}/${year}` };
+  }
+}
+
+function getCurrentQuarterDeadline(deadlines: PlanningDeadline[]): PlanningDeadline | null {
+  const { quarter, financialYear } = getCurrentQuarter();
+  return deadlines.find(
+    (d) => d.isActive && d.quarter === quarter && d.financialYear === financialYear
+  ) ?? null;
+}
+
+function isWithinDeadline(deadlines: PlanningDeadline[]): boolean {
+  const now = new Date();
+  const currentDeadline = getCurrentQuarterDeadline(deadlines);
+  if (!currentDeadline) return true;
+  return new Date(currentDeadline.deadlineDate) > now;
+}
+
+function getNextDeadline(deadlines: PlanningDeadline[]): PlanningDeadline | null {
+  const now = new Date();
+  const upcoming = deadlines
+    .filter((d) => new Date(d.deadlineDate) > now && d.isActive)
+    .sort((a, b) => new Date(a.deadlineDate).getTime() - new Date(b.deadlineDate).getTime());
+  return upcoming[0] || null;
+}
+
 export default function SubmitRequest() {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
@@ -70,6 +109,10 @@ export default function SubmitRequest() {
     queryKey: ["/api/departments"],
   });
 
+  const { data: deadlines } = useQuery<PlanningDeadline[]>({
+    queryKey: ["/api/deadlines/active"],
+  });
+
   const { data: duplicateSource } = useQuery<Submission>({
     queryKey: ["/api/submissions", duplicateId],
     enabled: !!duplicateId,
@@ -79,6 +122,9 @@ export default function SubmitRequest() {
     queryKey: ["/api/submissions", editId],
     enabled: isEditMode,
   });
+
+  const withinDeadline = deadlines ? isWithinDeadline(deadlines) : true;
+  const nextDeadline = deadlines ? getNextDeadline(deadlines) : null;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -126,21 +172,33 @@ export default function SubmitRequest() {
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
+      const approvalStatus = isAdmin ? "approved" : (withinDeadline ? "approved" : "pending");
+      const payload = { ...values, approvalStatus };
+
       if (isEditMode) {
-        const res = await apiRequest("PATCH", `/api/submissions/${editId}`, values);
+        if (!isAdmin && editSource?.approvalStatus === "sent_back") {
+          (payload as any).approvalStatus = "pending";
+        }
+        const res = await apiRequest("PATCH", `/api/submissions/${editId}`, payload);
         return res.json();
       }
-      const res = await apiRequest("POST", "/api/submissions", values);
+      const res = await apiRequest("POST", "/api/submissions", payload);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       if (isEditMode) {
-        toast({ title: "Updated", description: "The planning request has been updated." });
+        const msg = !isAdmin && !withinDeadline
+          ? "Your changes have been resubmitted for approval."
+          : "The planning request has been updated.";
+        toast({ title: "Updated", description: msg });
         navigate(isAdmin ? "/submissions" : "/");
         return;
       }
       submitCountRef.current += 1;
+      const pendingMsg = !isAdmin && !withinDeadline
+        ? " (submitted after the deadline - awaiting approval)"
+        : "";
       if (addAnotherRef.current) {
         const keepDept = form.getValues("departmentId");
         const keepName = form.getValues("submittedBy");
@@ -161,11 +219,11 @@ export default function SubmitRequest() {
         addAnotherRef.current = false;
         toast({
           title: "Request submitted",
-          description: `Saved! (${submitCountRef.current} submitted this session) - form ready for your next request.`,
+          description: `Saved! (${submitCountRef.current} submitted this session)${pendingMsg} - form ready for your next request.`,
         });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        toast({ title: "Request submitted", description: "Your planning request has been saved." });
+        toast({ title: "Request submitted", description: `Your planning request has been saved.${pendingMsg}` });
         navigate(isAdmin ? "/submissions" : "/");
       }
     },
@@ -199,27 +257,58 @@ export default function SubmitRequest() {
   return (
     <div className="p-6 max-w-3xl mx-auto">
       <div className="mb-6">
-        <Button variant="ghost" onClick={() => navigate("/")} className="mb-3 -ml-2" data-testid="button-back">
+        <Button variant="ghost" onClick={() => navigate(isAdmin ? "/submissions" : "/")} className="mb-3 -ml-2" data-testid="button-back">
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back
         </Button>
         <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">
-          {isEditMode ? "Edit Planning Request" : duplicateId ? "Duplicate Planning Request" : "New Planning Request"}
+          {isEditMode ? "Edit Your Request" : duplicateId ? "Duplicate Request" : "Tell us what you need"}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
           {isEditMode
             ? "Update the details below and save your changes."
             : duplicateId
-            ? "This form has been pre-filled from an existing request. Make any changes and submit."
-            : "Submit your project requirements for Marketing Services support"}
+            ? "We've pre-filled this from an existing request. Tweak anything you need and submit."
+            : "Fill in the details below so the Marketing Services team can plan your work. The more context you can give us, the better we can support you."
+          }
         </p>
       </div>
+
+      {!isAdmin && !withinDeadline && !isEditMode && (
+        <Card className="mb-6 border-amber-500/30 bg-amber-500/5">
+          <CardContent className="p-4 flex items-start gap-3">
+            <Info className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium">Heads up - the submission window has closed</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                You can still submit your request, but it will need to be reviewed and approved by the Marketing Services team before it's scheduled.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isAdmin && withinDeadline && nextDeadline && !isEditMode && (
+        <Card className="mb-6 border-primary/20 bg-primary/5">
+          <CardContent className="p-4 flex items-start gap-3">
+            <Clock className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium">
+                {nextDeadline.quarter} {nextDeadline.financialYear} deadline: {new Date(nextDeadline.deadlineDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Submit before this date and your request will go straight into the plan.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardContent className="p-6 space-y-5">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Project Details</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">About your project</h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -227,7 +316,7 @@ export default function SubmitRequest() {
                   name="departmentId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Department</FormLabel>
+                      <FormLabel>Your department</FormLabel>
                       {selectedDeptId && !isAdmin ? (
                         <>
                           <FormControl>
@@ -264,10 +353,11 @@ export default function SubmitRequest() {
                   name="submittedBy"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Your Name (optional)</FormLabel>
+                      <FormLabel>Your name (optional)</FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. Jane Smith" {...field} data-testid="input-submitted-by" />
                       </FormControl>
+                      <FormDescription>So we know who to come back to with questions</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -279,11 +369,11 @@ export default function SubmitRequest() {
                 name="activity"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Activity / Project</FormLabel>
-                    <FormDescription>Provide a summary of the project (1-2 sentences)</FormDescription>
+                    <FormLabel>What do you need?</FormLabel>
+                    <FormDescription>Give us a brief summary of the project or campaign (1-2 sentences is perfect)</FormDescription>
                     <FormControl>
                       <Textarea
-                        placeholder="e.g. Annual regular giving recruitment via Face to Face campaign"
+                        placeholder="e.g. We're running our annual recruitment campaign and need new creative assets, email templates, and a landing page..."
                         className="resize-none"
                         rows={3}
                         {...field}
@@ -301,10 +391,10 @@ export default function SubmitRequest() {
                   name="deliveryDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Delivery / Launch Date</FormLabel>
-                      <FormDescription>Month/year, quarter, or specific date</FormDescription>
+                      <FormLabel>When do you need it?</FormLabel>
+                      <FormDescription>A month, quarter, or specific date</FormDescription>
                       <FormControl>
-                        <Input placeholder="e.g. July 2026 or Q2 2026-27" {...field} data-testid="input-delivery-date" />
+                        <Input placeholder="e.g. July 2026, Q2, or 15 September 2026" {...field} data-testid="input-delivery-date" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -316,7 +406,7 @@ export default function SubmitRequest() {
                   name="status"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Status</FormLabel>
+                      <FormLabel>How certain is this?</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-status">
@@ -329,6 +419,7 @@ export default function SubmitRequest() {
                           ))}
                         </SelectContent>
                       </Select>
+                      <FormDescription>Tentative is fine - we just want a heads up</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -341,7 +432,7 @@ export default function SubmitRequest() {
                   name="workType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Work Type</FormLabel>
+                      <FormLabel>Type of work</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-work-type">
@@ -349,9 +440,8 @@ export default function SubmitRequest() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {WORK_TYPES.map((t) => (
-                            <SelectItem key={t} value={t}>{t}</SelectItem>
-                          ))}
+                          <SelectItem value="BAU">BAU - Business as usual</SelectItem>
+                          <SelectItem value="New">New - Something we haven't done before</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -372,9 +462,9 @@ export default function SubmitRequest() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {SCOPE_OPTIONS.map((s) => (
-                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                          ))}
+                          <SelectItem value="New">Brand new - starting from scratch</SelectItem>
+                          <SelectItem value="Update/Refresh">Update/Refresh - building on existing work</SelectItem>
+                          <SelectItem value="Unsure">Not sure yet - we can work it out together</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -388,12 +478,17 @@ export default function SubmitRequest() {
                 name="functionsRequired"
                 render={() => (
                   <FormItem>
-                    <FormLabel>Functions Required</FormLabel>
-                    <FormDescription>Select which Marketing Services functions you need</FormDescription>
+                    <FormLabel>Which teams do you need?</FormLabel>
+                    <FormDescription>Pick all the Marketing Services functions you'll need help from</FormDescription>
                     <div className="flex flex-wrap gap-3 mt-2">
                       {FUNCTIONS.map((fn) => {
                         const Icon = functionIcons[fn];
                         const isChecked = selectedFunctions.includes(fn);
+                        const descriptions: Record<string, string> = {
+                          Studio: "Design, copy & creative",
+                          Email: "Email campaigns & automation",
+                          Web: "Website pages & updates",
+                        };
                         return (
                           <FormField
                             key={fn}
@@ -402,7 +497,7 @@ export default function SubmitRequest() {
                             render={({ field }) => (
                               <FormItem>
                                 <label
-                                  className={`flex items-center gap-2 px-4 py-2.5 rounded-md border cursor-pointer transition-colors ${
+                                  className={`flex items-center gap-3 px-4 py-3 rounded-md border cursor-pointer transition-colors ${
                                     isChecked
                                       ? "bg-primary/10 border-primary/30"
                                       : "bg-card border-border"
@@ -423,7 +518,10 @@ export default function SubmitRequest() {
                                     />
                                   </FormControl>
                                   <Icon className="h-4 w-4" />
-                                  <span className="text-sm font-medium">{fn}</span>
+                                  <div>
+                                    <span className="text-sm font-medium">{fn}</span>
+                                    <p className="text-xs text-muted-foreground">{descriptions[fn]}</p>
+                                  </div>
                                 </label>
                               </FormItem>
                             )}
@@ -451,11 +549,11 @@ export default function SubmitRequest() {
                   render={({ field }) => (
                     <FormItem>
                       <FormDescription>
-                        Please share: Do you need advice from the email team? How many emails? One-off or automated journey? Will you or the email team build it?
+                        Help us understand: Do you need advice on approach? How many emails are we talking about? Is this a one-off send or an automated journey? Will your team or the email team be building it?
                       </FormDescription>
                       <FormControl>
                         <Textarea
-                          placeholder="Describe your email requirements..."
+                          placeholder="Tell us about your email requirements..."
                           className="resize-none"
                           rows={4}
                           {...field}
@@ -483,11 +581,11 @@ export default function SubmitRequest() {
                   render={({ field }) => (
                     <FormItem>
                       <FormDescription>
-                        Please share: Do you need advice from the web team? New pages, amends, or both? Will you or the web team handle this?
+                        Help us understand: Do you need new pages or updates to existing ones? Do you need advice from the web team on the best approach? Will your team or the web team handle the build?
                       </FormDescription>
                       <FormControl>
                         <Textarea
-                          placeholder="Describe your web requirements..."
+                          placeholder="Tell us about your web requirements..."
                           className="resize-none"
                           rows={4}
                           {...field}
@@ -515,11 +613,11 @@ export default function SubmitRequest() {
                   render={({ field }) => (
                     <FormItem>
                       <FormDescription>
-                        Please share: Do you need copy or design support? List assets needed. Have assets been developed before? If so, are they suitable for updating?
+                        Help us understand: Do you need copy, design, or both? What assets do you need (leaflets, posters, social graphics, etc.)? Has any of this been done before that we could update?
                       </FormDescription>
                       <FormControl>
                         <Textarea
-                          placeholder="Describe your studio/creative requirements..."
+                          placeholder="Tell us about your creative requirements..."
                           className="resize-none"
                           rows={4}
                           {...field}
@@ -536,19 +634,19 @@ export default function SubmitRequest() {
 
           <Card>
             <CardContent className="p-6 space-y-4">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Additional Information</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Anything else?</h2>
               <FormField
                 control={form.control}
                 name="generalNotes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>General Notes</FormLabel>
+                    <FormLabel>Additional notes</FormLabel>
                     <FormDescription>
-                      Include dependencies such as external event dates, partners, printing requirements, etc.
+                      Anything we should know - event dates, external partners, printing requirements, dependencies on other projects, etc.
                     </FormDescription>
                     <FormControl>
                       <Textarea
-                        placeholder="Any additional notes or dependencies..."
+                        placeholder="Any extra context that would help us plan..."
                         className="resize-none"
                         rows={3}
                         {...field}
@@ -578,18 +676,22 @@ export default function SubmitRequest() {
                   "Submitting..."
                 ) : (
                   <>
-                    <Plus className="h-4 w-4 mr-2" />
+                    <Plus className="h-4 w-4 mr-1" />
                     Submit & Add Another
                   </>
                 )}
               </Button>
             )}
-            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit">
-              {mutation.isPending ? (
-                isEditMode ? "Saving..." : "Submitting..."
+            <Button
+              type="submit"
+              disabled={mutation.isPending}
+              data-testid="button-submit"
+            >
+              {mutation.isPending && !addAnotherRef.current ? (
+                "Submitting..."
               ) : (
                 <>
-                  <Send className="h-4 w-4 mr-2" />
+                  <Send className="h-4 w-4 mr-1" />
                   {isEditMode ? "Save Changes" : "Submit Request"}
                 </>
               )}
