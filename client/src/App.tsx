@@ -24,6 +24,7 @@ function AdminRouter() {
       <Route path="/" component={Dashboard} />
       <Route path="/approvals" component={Approvals} />
       <Route path="/submissions" component={Submissions} />
+      <Route path="/submit" component={SubmitRequest} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/mapping" component={WorkMapping} />
       <Route path="/deadlines" component={Deadlines} />
