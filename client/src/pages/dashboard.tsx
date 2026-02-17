@@ -5,12 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
-import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe, AlertCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Search, FileText, CheckCircle, Clock, Palette, Mail, Globe, AlertCircle, X } from "lucide-react";
 import { SubmissionDetailDialog } from "@/components/submission-detail-dialog";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
@@ -34,6 +36,24 @@ export default function Dashboard() {
 
   const deptMap = new Map(departments?.map((d) => [d.id, d]) ?? []);
 
+  const query = searchQuery.trim().toLowerCase();
+  const searchResults = query.length >= 2
+    ? submissions?.filter((s) => {
+        const dept = deptMap.get(s.departmentId);
+        return (
+          s.activity.toLowerCase().includes(query) ||
+          (dept?.name ?? "").toLowerCase().includes(query) ||
+          s.deliveryDate.toLowerCase().includes(query) ||
+          s.functionsRequired.some((fn) => fn.toLowerCase().includes(query)) ||
+          (s.generalNotes ?? "").toLowerCase().includes(query) ||
+          (s.submittedBy ?? "").toLowerCase().includes(query) ||
+          s.status.toLowerCase().includes(query) ||
+          s.workType.toLowerCase().includes(query) ||
+          s.scope.toLowerCase().includes(query)
+        );
+      }) ?? []
+    : [];
+
   const recentSubmissions = submissions
     ?.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5);
@@ -51,6 +71,27 @@ export default function Dashboard() {
           <p className="text-sm text-muted-foreground mt-1">
             Overview of all department requests for Studio, Email & Web
           </p>
+        </div>
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search submissions..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 pr-9"
+            data-testid="input-dashboard-search"
+          />
+          {searchQuery && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              onClick={() => setSearchQuery("")}
+              data-testid="button-clear-search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -143,6 +184,61 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {query.length >= 2 && (
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <h2 className="text-base font-semibold font-heading" data-testid="text-search-results-heading">
+                Search Results
+              </h2>
+              <span className="text-sm text-muted-foreground" data-testid="text-search-count">
+                {searchResults.length} {searchResults.length === 1 ? "result" : "results"} for "{searchQuery.trim()}"
+              </span>
+            </div>
+            {searchResults.length > 0 ? (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {searchResults.map((sub) => {
+                  const dept = deptMap.get(sub.departmentId);
+                  return (
+                    <div
+                      key={sub.id}
+                      className="flex items-start gap-3 p-3 rounded-md bg-muted/40 hover-elevate cursor-pointer"
+                      onClick={() => setSelectedSubmission(sub)}
+                      data-testid={`card-search-result-${sub.id}`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{sub.activity}</p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className="text-xs text-muted-foreground">{dept?.name}</span>
+                          <Badge variant="secondary" className="text-xs">{sub.status}</Badge>
+                          {sub.approvalStatus && sub.approvalStatus !== "approved" && (
+                            <Badge
+                              variant={sub.approvalStatus === "denied" ? "destructive" : "outline"}
+                              className="text-xs"
+                            >
+                              {sub.approvalStatus === "pending" ? "Pending Approval" : sub.approvalStatus === "sent_back" ? "Sent Back" : "Denied"}
+                            </Badge>
+                          )}
+                          {sub.functionsRequired.map((fn) => (
+                            <Badge key={fn} variant="outline" className="text-xs">{fn}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">{sub.deliveryDate}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Search className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No submissions match your search</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
