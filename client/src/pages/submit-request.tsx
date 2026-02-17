@@ -179,7 +179,7 @@ export default function SubmitRequest() {
       const approvalStatus = isAdmin ? "approved" : (withinDeadline ? "approved" : "pending");
       const payload = { ...values, approvalStatus };
       if (isEditMode) {
-        if (!isAdmin && editSource?.approvalStatus === "sent_back") {
+        if (!isAdmin) {
           (payload as any).approvalStatus = "pending";
         }
         const res = await apiRequest("PATCH", `/api/submissions/${editId}`, payload);
@@ -191,7 +191,7 @@ export default function SubmitRequest() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       if (isEditMode) {
-        const msg = !isAdmin && !withinDeadline
+        const msg = !isAdmin
           ? "Your changes have been resubmitted for approval."
           : "The planning request has been updated.";
         toast({ title: "Updated", description: msg });
