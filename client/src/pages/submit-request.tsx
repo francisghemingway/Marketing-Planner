@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -29,8 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { WORK_TYPES, SCOPE_OPTIONS, FUNCTIONS, STATUS_OPTIONS } from "@/lib/constants";
-import { ArrowLeft, Send, Plus, Palette, Mail, Globe, Clock, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, Send, Plus, Palette, Mail, Globe, Clock, Info, Check } from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
 import type { Department, Submission, PlanningDeadline } from "@shared/schema";
 
@@ -57,27 +56,25 @@ const functionIcons: Record<string, typeof Palette> = {
   Web: Globe,
 };
 
+const functionDescriptions: Record<string, string> = {
+  Studio: "Design, copy & creative",
+  Email: "Email campaigns & automation",
+  Web: "Website pages & updates",
+};
+
 function getCurrentQuarter(): { quarter: string; financialYear: string } {
   const now = new Date();
   const month = now.getMonth() + 1;
   const year = now.getFullYear();
-
-  if (month >= 4 && month <= 6) {
-    return { quarter: "Q1", financialYear: `${year}/${year + 1}` };
-  } else if (month >= 7 && month <= 9) {
-    return { quarter: "Q2", financialYear: `${year}/${year + 1}` };
-  } else if (month >= 10 && month <= 12) {
-    return { quarter: "Q3", financialYear: `${year}/${year + 1}` };
-  } else {
-    return { quarter: "Q4", financialYear: `${year - 1}/${year}` };
-  }
+  if (month >= 4 && month <= 6) return { quarter: "Q1", financialYear: `${year}/${year + 1}` };
+  if (month >= 7 && month <= 9) return { quarter: "Q2", financialYear: `${year}/${year + 1}` };
+  if (month >= 10 && month <= 12) return { quarter: "Q3", financialYear: `${year}/${year + 1}` };
+  return { quarter: "Q4", financialYear: `${year - 1}/${year}` };
 }
 
 function getCurrentQuarterDeadline(deadlines: PlanningDeadline[]): PlanningDeadline | null {
   const { quarter, financialYear } = getCurrentQuarter();
-  return deadlines.find(
-    (d) => d.isActive && d.quarter === quarter && d.financialYear === financialYear
-  ) ?? null;
+  return deadlines.find((d) => d.isActive && d.quarter === quarter && d.financialYear === financialYear) ?? null;
 }
 
 function isWithinDeadline(deadlines: PlanningDeadline[]): boolean {
@@ -95,10 +92,17 @@ function getNextDeadline(deadlines: PlanningDeadline[]): PlanningDeadline | null
   return upcoming[0] || null;
 }
 
+const STEPS = [
+  { label: "The basics", description: "What and when" },
+  { label: "The details", description: "How we can help" },
+  { label: "Review", description: "Check & submit" },
+];
+
 export default function SubmitRequest() {
   const { toast } = useToast();
-  const [location, navigate] = useLocation();
+  const [, navigate] = useLocation();
   const { selectedDeptId, isAdmin } = useDepartment();
+  const [step, setStep] = useState(0);
 
   const params = new URLSearchParams(window.location.search);
   const duplicateId = params.get("duplicate");
@@ -132,10 +136,10 @@ export default function SubmitRequest() {
       departmentId: selectedDeptId ?? "",
       activity: "",
       deliveryDate: "",
-      workType: "",
+      workType: "BAU",
       scope: "",
       functionsRequired: [],
-      status: "",
+      status: "Confirmed",
       emailDetails: "",
       webDetails: "",
       studioDetails: "",
@@ -174,7 +178,6 @@ export default function SubmitRequest() {
     mutationFn: async (values: FormValues) => {
       const approvalStatus = isAdmin ? "approved" : (withinDeadline ? "approved" : "pending");
       const payload = { ...values, approvalStatus };
-
       if (isEditMode) {
         if (!isAdmin && editSource?.approvalStatus === "sent_back") {
           (payload as any).approvalStatus = "pending";
@@ -206,10 +209,10 @@ export default function SubmitRequest() {
           departmentId: keepDept,
           activity: "",
           deliveryDate: "",
-          workType: "",
+          workType: "BAU",
           scope: "",
           functionsRequired: [],
-          status: "",
+          status: "Confirmed",
           emailDetails: "",
           webDetails: "",
           studioDetails: "",
@@ -217,6 +220,7 @@ export default function SubmitRequest() {
           submittedBy: keepName,
         });
         addAnotherRef.current = false;
+        setStep(0);
         toast({
           title: "Request submitted",
           description: `Saved! (${submitCountRef.current} submitted this session)${pendingMsg} - form ready for your next request.`,
@@ -233,6 +237,31 @@ export default function SubmitRequest() {
     },
   });
 
+  async function validateStep(stepIndex: number): Promise<boolean> {
+    if (stepIndex === 0) {
+      const result = await form.trigger(["activity", "deliveryDate", "departmentId"]);
+      return result;
+    }
+    if (stepIndex === 1) {
+      const result = await form.trigger(["functionsRequired", "workType", "scope", "status"]);
+      return result;
+    }
+    return true;
+  }
+
+  async function handleNext() {
+    const valid = await validateStep(step);
+    if (valid) {
+      setStep((s) => Math.min(s + 1, STEPS.length - 1));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function handleBack() {
+    setStep((s) => Math.max(s - 1, 0));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function onSubmit(values: FormValues) {
     mutation.mutate(values);
   }
@@ -242,92 +271,134 @@ export default function SubmitRequest() {
     form.handleSubmit(onSubmit)();
   }
 
+  const values = form.watch();
+  const deptName = departments?.find((d) => d.id === values.departmentId)?.name ?? "";
+
   if (deptsLoading) {
     return (
-      <div className="p-6 max-w-3xl mx-auto space-y-4">
+      <div className="p-6 max-w-2xl mx-auto space-y-4">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96" />
         <Card><CardContent className="p-6 space-y-4">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
         </CardContent></Card>
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-3xl mx-auto">
+    <div className="p-6 max-w-2xl mx-auto">
       <div className="mb-6">
         <Button variant="ghost" onClick={() => navigate(isAdmin ? "/submissions" : "/")} className="mb-3 -ml-2" data-testid="button-back">
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back
         </Button>
         <h1 className="text-2xl font-semibold font-heading" data-testid="text-submit-title">
-          {isEditMode ? "Edit Your Request" : duplicateId ? "Duplicate Request" : "Tell us what you need"}
+          {isEditMode ? "Edit Request" : duplicateId ? "Duplicate Request" : "New Request"}
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {isEditMode
-            ? "Update the details below and save your changes."
-            : duplicateId
-            ? "We've pre-filled this from an existing request. Tweak anything you need and submit."
-            : "Fill in the details below so the Marketing Services team can plan your work. The more context you can give us, the better we can support you."
-          }
-        </p>
       </div>
 
-      {!isAdmin && !withinDeadline && !isEditMode && (
+      {!isAdmin && !withinDeadline && !isEditMode && step === 0 && (
         <Card className="mb-6 border-amber-500/30 bg-amber-500/5">
           <CardContent className="p-4 flex items-start gap-3">
             <Info className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium">Heads up - the submission window has closed</p>
+              <p className="text-sm font-medium">The submission window has closed</p>
               <p className="text-xs text-muted-foreground mt-1">
-                You can still submit your request, but it will need to be reviewed and approved by the Marketing Services team before it's scheduled.
+                You can still submit, but it will need approval from the Marketing Services team.
               </p>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {!isAdmin && withinDeadline && nextDeadline && !isEditMode && (
+      {!isAdmin && withinDeadline && nextDeadline && !isEditMode && step === 0 && (
         <Card className="mb-6 border-primary/20 bg-primary/5">
           <CardContent className="p-4 flex items-start gap-3">
             <Clock className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium">
-                {nextDeadline.quarter} {nextDeadline.financialYear} deadline: {new Date(nextDeadline.deadlineDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+                Deadline: {new Date(nextDeadline.deadlineDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                Submit before this date and your request will go straight into the plan.
+                Submit before then and it goes straight into the plan.
               </p>
             </div>
           </CardContent>
         </Card>
       )}
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card>
-            <CardContent className="p-6 space-y-5">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">About your project</h2>
+      <div className="flex items-center gap-2 mb-6" data-testid="progress-steps">
+        {STEPS.map((s, i) => (
+          <div key={i} className="flex items-center gap-2 flex-1">
+            <div className={`flex items-center justify-center h-7 w-7 rounded-full text-xs font-medium flex-shrink-0 transition-colors ${
+              i < step ? "bg-primary text-primary-foreground" :
+              i === step ? "bg-primary text-primary-foreground" :
+              "bg-muted text-muted-foreground"
+            }`}>
+              {i < step ? <Check className="h-3.5 w-3.5" /> : i + 1}
+            </div>
+            <div className="min-w-0 hidden sm:block">
+              <p className={`text-xs font-medium truncate ${i === step ? "" : "text-muted-foreground"}`}>{s.label}</p>
+            </div>
+            {i < STEPS.length - 1 && (
+              <div className={`flex-1 h-px ${i < step ? "bg-primary" : "bg-border"}`} />
+            )}
+          </div>
+        ))}
+      </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          {step === 0 && (
+            <Card>
+              <CardContent className="p-6 space-y-5">
+                <div>
+                  <h2 className="text-lg font-semibold font-heading">What do you need?</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Just the essentials to start with.</p>
+                </div>
+
                 <FormField
                   control={form.control}
-                  name="departmentId"
+                  name="activity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Your department</FormLabel>
-                      {selectedDeptId && !isAdmin ? (
-                        <>
-                          <FormControl>
-                            <Input
-                              value={departments?.find(d => d.id === selectedDeptId)?.name ?? ""}
-                              disabled
-                              data-testid="select-department"
-                            />
-                          </FormControl>
-                        </>
-                      ) : (
+                      <FormLabel>Describe your project</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="e.g. Annual recruitment campaign - need creative assets, email templates, and a landing page"
+                          className="resize-none"
+                          rows={3}
+                          {...field}
+                          data-testid="input-activity"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="deliveryDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>When do you need it?</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. July 2026, Q2, or a specific date" {...field} data-testid="input-delivery-date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {isAdmin && (
+                  <FormField
+                    control={form.control}
+                    name="departmentId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Department</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-department">
@@ -336,369 +407,363 @@ export default function SubmitRequest() {
                           </FormControl>
                           <SelectContent>
                             {departments?.map((dept) => (
-                              <SelectItem key={dept.id} value={dept.id}>
-                                {dept.name}
-                              </SelectItem>
+                              <SelectItem key={dept.id} value={dept.id}>{dept.name}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
 
                 <FormField
                   control={form.control}
                   name="submittedBy"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Your name (optional)</FormLabel>
+                      <FormLabel>Your name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Jane Smith" {...field} data-testid="input-submitted-by" />
-                      </FormControl>
-                      <FormDescription>So we know who to come back to with questions</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <FormField
-                control={form.control}
-                name="activity"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>What do you need?</FormLabel>
-                    <FormDescription>Give us a brief summary of the project or campaign (1-2 sentences is perfect)</FormDescription>
-                    <FormControl>
-                      <Textarea
-                        placeholder="e.g. We're running our annual recruitment campaign and need new creative assets, email templates, and a landing page..."
-                        className="resize-none"
-                        rows={3}
-                        {...field}
-                        data-testid="input-activity"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="deliveryDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>When do you need it?</FormLabel>
-                      <FormDescription>A month, quarter, or specific date</FormDescription>
-                      <FormControl>
-                        <Input placeholder="e.g. July 2026, Q2, or 15 September 2026" {...field} data-testid="input-delivery-date" />
+                        <Input placeholder="So we know who to contact" {...field} data-testid="input-submitted-by" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+              </CardContent>
+            </Card>
+          )}
 
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>How certain is this?</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+          {step === 1 && (
+            <div className="space-y-5">
+              <Card>
+                <CardContent className="p-6 space-y-5">
+                  <div>
+                    <h2 className="text-lg font-semibold font-heading">Which teams do you need?</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Pick all that apply.</p>
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="functionsRequired"
+                    render={() => (
+                      <FormItem>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {(["Studio", "Email", "Web"] as const).map((fn) => {
+                            const Icon = functionIcons[fn];
+                            const isChecked = selectedFunctions.includes(fn);
+                            return (
+                              <FormField
+                                key={fn}
+                                control={form.control}
+                                name="functionsRequired"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <label
+                                      className={`flex flex-col items-center gap-2 p-4 rounded-md border cursor-pointer text-center transition-colors ${
+                                        isChecked ? "bg-primary/10 border-primary/30" : "bg-card border-border"
+                                      }`}
+                                      data-testid={`checkbox-function-${fn.toLowerCase()}`}
+                                    >
+                                      <FormControl>
+                                        <Checkbox
+                                          checked={isChecked}
+                                          className="sr-only"
+                                          onCheckedChange={(checked) => {
+                                            const current = field.value as string[];
+                                            field.onChange(checked ? [...current, fn] : current.filter((v) => v !== fn));
+                                          }}
+                                        />
+                                      </FormControl>
+                                      <Icon className={`h-6 w-6 ${isChecked ? "text-primary" : "text-muted-foreground"}`} />
+                                      <span className="text-sm font-medium">{fn}</span>
+                                      <span className="text-xs text-muted-foreground">{functionDescriptions[fn]}</span>
+                                      {isChecked && <Check className="h-4 w-4 text-primary" />}
+                                    </label>
+                                  </FormItem>
+                                )}
+                              />
+                            );
+                          })}
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+              </Card>
+
+              {selectedFunctions.includes("Studio") && (
+                <Card>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Palette className="h-4 w-4 text-primary" />
+                      <h3 className="text-sm font-medium">Studio brief</h3>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="studioDetails"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormDescription>What do you need from the studio team? (copy, design, assets, etc.)</FormDescription>
+                          <FormControl>
+                            <Textarea placeholder="e.g. Need poster design and social graphics for campaign launch..." className="resize-none" rows={3} {...field} data-testid="input-studio-details" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
+              {selectedFunctions.includes("Email") && (
+                <Card>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-primary" />
+                      <h3 className="text-sm font-medium">Email brief</h3>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="emailDetails"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormDescription>How many emails? One-off or automated journey? Who's building it?</FormDescription>
+                          <FormControl>
+                            <Textarea placeholder="e.g. Series of 3 welcome emails for new sign-ups..." className="resize-none" rows={3} {...field} data-testid="input-email-details" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
+              {selectedFunctions.includes("Web") && (
+                <Card>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4 text-primary" />
+                      <h3 className="text-sm font-medium">Web brief</h3>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="webDetails"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormDescription>New pages or updates? Need advice on approach?</FormDescription>
+                          <FormControl>
+                            <Textarea placeholder="e.g. Need a new landing page for the campaign..." className="resize-none" rows={3} {...field} data-testid="input-web-details" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
+              <Card>
+                <CardContent className="p-5 space-y-4">
+                  <h3 className="text-sm font-medium">A few more details</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="workType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Type</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-work-type">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="BAU">BAU</SelectItem>
+                              <SelectItem value="New">New</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="scope"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Scope</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-scope">
+                                <SelectValue placeholder="Select..." />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="New">New</SelectItem>
+                              <SelectItem value="Update/Refresh">Update</SelectItem>
+                              <SelectItem value="Unsure">Unsure</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Certainty</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-status">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="Confirmed">Confirmed</SelectItem>
+                              <SelectItem value="Tentative">Tentative</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="generalNotes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Anything else? <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                         <FormControl>
-                          <SelectTrigger data-testid="select-status">
-                            <SelectValue placeholder="Confirmed or Tentative" />
-                          </SelectTrigger>
+                          <Textarea placeholder="Event dates, dependencies, printing needs..." className="resize-none" rows={2} {...field} data-testid="input-general-notes" />
                         </FormControl>
-                        <SelectContent>
-                          {STATUS_OPTIONS.map((s) => (
-                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>Tentative is fine - we just want a heads up</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="workType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Type of work</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-work-type">
-                            <SelectValue placeholder="BAU or New" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="BAU">BAU - Business as usual</SelectItem>
-                          <SelectItem value="New">New - Something we haven't done before</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+          {step === 2 && (
+            <Card>
+              <CardContent className="p-6 space-y-5">
+                <div>
+                  <h2 className="text-lg font-semibold font-heading">Review your request</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Check everything looks right before submitting.</p>
+                </div>
 
-                <FormField
-                  control={form.control}
-                  name="scope"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Scope</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-scope">
-                            <SelectValue placeholder="New, Update, or Unsure" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="New">Brand new - starting from scratch</SelectItem>
-                          <SelectItem value="Update/Refresh">Update/Refresh - building on existing work</SelectItem>
-                          <SelectItem value="Unsure">Not sure yet - we can work it out together</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+                <div className="space-y-4">
+                  <ReviewRow label="Department" value={deptName} />
+                  <ReviewRow label="Project" value={values.activity} />
+                  <ReviewRow label="Delivery" value={values.deliveryDate} />
+                  <ReviewRow label="Submitted by" value={values.submittedBy || "Not specified"} />
 
-              <FormField
-                control={form.control}
-                name="functionsRequired"
-                render={() => (
-                  <FormItem>
-                    <FormLabel>Which teams do you need?</FormLabel>
-                    <FormDescription>Pick all the Marketing Services functions you'll need help from</FormDescription>
-                    <div className="flex flex-wrap gap-3 mt-2">
-                      {FUNCTIONS.map((fn) => {
+                  <div className="border-t pt-4">
+                    <p className="text-xs text-muted-foreground mb-2">Teams needed</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {values.functionsRequired.map((fn) => {
                         const Icon = functionIcons[fn];
-                        const isChecked = selectedFunctions.includes(fn);
-                        const descriptions: Record<string, string> = {
-                          Studio: "Design, copy & creative",
-                          Email: "Email campaigns & automation",
-                          Web: "Website pages & updates",
-                        };
                         return (
-                          <FormField
-                            key={fn}
-                            control={form.control}
-                            name="functionsRequired"
-                            render={({ field }) => (
-                              <FormItem>
-                                <label
-                                  className={`flex items-center gap-3 px-4 py-3 rounded-md border cursor-pointer transition-colors ${
-                                    isChecked
-                                      ? "bg-primary/10 border-primary/30"
-                                      : "bg-card border-border"
-                                  }`}
-                                  data-testid={`checkbox-function-${fn.toLowerCase()}`}
-                                >
-                                  <FormControl>
-                                    <Checkbox
-                                      checked={isChecked}
-                                      onCheckedChange={(checked) => {
-                                        const current = field.value as string[];
-                                        if (checked) {
-                                          field.onChange([...current, fn]);
-                                        } else {
-                                          field.onChange(current.filter((v) => v !== fn));
-                                        }
-                                      }}
-                                    />
-                                  </FormControl>
-                                  <Icon className="h-4 w-4" />
-                                  <div>
-                                    <span className="text-sm font-medium">{fn}</span>
-                                    <p className="text-xs text-muted-foreground">{descriptions[fn]}</p>
-                                  </div>
-                                </label>
-                              </FormItem>
-                            )}
-                          />
+                          <Badge key={fn} variant="secondary" className="gap-1">
+                            <Icon className="h-3 w-3" />
+                            {fn}
+                          </Badge>
                         );
                       })}
                     </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>
+                  </div>
 
-          {selectedFunctions.includes("Email") && (
-            <Card>
-              <CardContent className="p-6 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Email Details</h2>
+                  {values.studioDetails && <ReviewRow label="Studio brief" value={values.studioDetails} />}
+                  {values.emailDetails && <ReviewRow label="Email brief" value={values.emailDetails} />}
+                  {values.webDetails && <ReviewRow label="Web brief" value={values.webDetails} />}
+
+                  <div className="border-t pt-4 grid grid-cols-3 gap-3">
+                    <ReviewRow label="Type" value={values.workType} />
+                    <ReviewRow label="Scope" value={values.scope} />
+                    <ReviewRow label="Certainty" value={values.status} />
+                  </div>
+
+                  {values.generalNotes && <ReviewRow label="Notes" value={values.generalNotes} />}
                 </div>
-                <FormField
-                  control={form.control}
-                  name="emailDetails"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormDescription>
-                        Help us understand: Do you need advice on approach? How many emails are we talking about? Is this a one-off send or an automated journey? Will your team or the email team be building it?
-                      </FormDescription>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Tell us about your email requirements..."
-                          className="resize-none"
-                          rows={4}
-                          {...field}
-                          data-testid="input-email-details"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+
+                {!isAdmin && !withinDeadline && (
+                  <div className="flex items-start gap-2 rounded-md bg-amber-500/5 border border-amber-500/20 p-3">
+                    <Info className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-xs text-muted-foreground">
+                      This will be submitted for approval as it's outside the deadline window.
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
 
-          {selectedFunctions.includes("Web") && (
-            <Card>
-              <CardContent className="p-6 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Web Details</h2>
-                </div>
-                <FormField
-                  control={form.control}
-                  name="webDetails"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormDescription>
-                        Help us understand: Do you need new pages or updates to existing ones? Do you need advice from the web team on the best approach? Will your team or the web team handle the build?
-                      </FormDescription>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Tell us about your web requirements..."
-                          className="resize-none"
-                          rows={4}
-                          {...field}
-                          data-testid="input-web-details"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          {selectedFunctions.includes("Studio") && (
-            <Card>
-              <CardContent className="p-6 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Studio Details</h2>
-                </div>
-                <FormField
-                  control={form.control}
-                  name="studioDetails"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormDescription>
-                        Help us understand: Do you need copy, design, or both? What assets do you need (leaflets, posters, social graphics, etc.)? Has any of this been done before that we could update?
-                      </FormDescription>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Tell us about your creative requirements..."
-                          className="resize-none"
-                          rows={4}
-                          {...field}
-                          data-testid="input-studio-details"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardContent className="p-6 space-y-4">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Anything else?</h2>
-              <FormField
-                control={form.control}
-                name="generalNotes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Additional notes</FormLabel>
-                    <FormDescription>
-                      Anything we should know - event dates, external partners, printing requirements, dependencies on other projects, etc.
-                    </FormDescription>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Any extra context that would help us plan..."
-                        className="resize-none"
-                        rows={3}
-                        {...field}
-                        data-testid="input-general-notes"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>
-
-          <div className="flex justify-end gap-3 flex-wrap">
-            <Button type="button" variant="outline" onClick={() => navigate(isAdmin ? "/submissions" : "/")} data-testid="button-cancel">
-              Cancel
-            </Button>
-            {!isEditMode && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={mutation.isPending}
-                onClick={onSubmitAndAddAnother}
-                data-testid="button-submit-another"
-              >
-                {mutation.isPending && addAnotherRef.current ? (
-                  "Submitting..."
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4 mr-1" />
-                    Submit & Add Another
-                  </>
-                )}
+          <div className="flex justify-between gap-3 mt-6 flex-wrap">
+            {step > 0 ? (
+              <Button type="button" variant="outline" onClick={handleBack} data-testid="button-step-back">
+                <ArrowLeft className="h-4 w-4 mr-1" />
+                Back
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => navigate(isAdmin ? "/submissions" : "/")} data-testid="button-cancel">
+                Cancel
               </Button>
             )}
-            <Button
-              type="submit"
-              disabled={mutation.isPending}
-              data-testid="button-submit"
-            >
-              {mutation.isPending && !addAnotherRef.current ? (
-                "Submitting..."
-              ) : (
+
+            <div className="flex gap-3 flex-wrap">
+              {step < STEPS.length - 1 && (
+                <Button type="button" onClick={handleNext} data-testid="button-step-next">
+                  Next
+                  <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              )}
+
+              {step === STEPS.length - 1 && (
                 <>
-                  <Send className="h-4 w-4 mr-1" />
-                  {isEditMode ? "Save Changes" : "Submit Request"}
+                  {!isEditMode && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={mutation.isPending}
+                      onClick={onSubmitAndAddAnother}
+                      data-testid="button-submit-another"
+                    >
+                      {mutation.isPending && addAnotherRef.current ? "Submitting..." : (
+                        <><Plus className="h-4 w-4 mr-1" />Submit & Add Another</>
+                      )}
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={mutation.isPending}
+                    data-testid="button-submit"
+                  >
+                    {mutation.isPending && !addAnotherRef.current ? "Submitting..." : (
+                      <><Send className="h-4 w-4 mr-1" />{isEditMode ? "Save Changes" : "Submit Request"}</>
+                    )}
+                  </Button>
                 </>
               )}
-            </Button>
+            </div>
           </div>
         </form>
       </Form>
+    </div>
+  );
+}
+
+function ReviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
+      <p className="text-sm whitespace-pre-wrap">{value}</p>
     </div>
   );
 }
