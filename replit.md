@@ -23,12 +23,11 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 
 ### Marketing Services Team (Admin)
 - Click "Marketing Services Team Login" on landing page
-- Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Work Mapping, Deadlines
+- Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Deadlines
 - Dashboard with stats across all departments (total, confirmed, tentative, pending approval, by function)
 - Approvals: Queue for reviewing, approving, or sending back late submissions with feedback notes
-- Calendar: 12-month Gantt-style timeline with dept/function/status filters
-- Work Mapping: submissions grouped by department in table format
-- All Submissions: filterable/searchable with detail dialogs
+- Calendar: 12-month Gantt-style timeline grouped by department with expandable rows, dept/function/status filters
+- All Submissions: filterable/searchable with detail dialogs, approval status filter, grouping by department/function/none (absorbed Work Mapping functionality)
 - Deadlines: Manage quarterly submission windows by financial year
 
 ## Approval Workflow
@@ -52,7 +51,6 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - `client/src/pages/dashboard.tsx` - Admin planning dashboard with pending approval count
 - `client/src/pages/submissions.tsx` - Admin all-submissions view with approval status badges
 - `client/src/pages/calendar.tsx` - Admin calendar planning view
-- `client/src/pages/work-mapping.tsx` - Admin work mapping table
 - `client/src/pages/approvals.tsx` - Admin approval queue for reviewing late submissions
 - `client/src/pages/deadlines.tsx` - Admin deadline management by financial year
 - `client/src/components/app-sidebar.tsx` - Context-aware sidebar (dept vs admin nav, pending count badge)
