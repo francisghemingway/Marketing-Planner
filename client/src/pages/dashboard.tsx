@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -5,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Plus, FileText, CheckCircle, Clock, Palette, Mail, Globe, AlertCircle } from "lucide-react";
+import { SubmissionDetailDialog } from "@/components/submission-detail-dialog";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Dashboard() {
+  const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
@@ -164,7 +167,8 @@ export default function Dashboard() {
                   return (
                     <div
                       key={sub.id}
-                      className="flex items-start gap-3 p-3 rounded-md bg-muted/40"
+                      className="flex items-start gap-3 p-3 rounded-md bg-muted/40 hover-elevate cursor-pointer"
+                      onClick={() => setSelectedSubmission(sub)}
                       data-testid={`card-submission-${sub.id}`}
                     >
                       <div className="flex-1 min-w-0">
@@ -238,6 +242,12 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <SubmissionDetailDialog
+        submission={selectedSubmission}
+        departmentName={selectedSubmission ? (deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown") : ""}
+        onClose={() => setSelectedSubmission(null)}
+      />
     </div>
   );
 }

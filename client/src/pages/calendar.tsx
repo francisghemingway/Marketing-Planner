@@ -24,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { SubmissionDetailDialog } from "@/components/submission-detail-dialog";
 import type { Submission, Department } from "@shared/schema";
 
 const MONTH_NAMES = [
@@ -453,6 +454,7 @@ export default function Calendar() {
   const [filterDept, setFilterDept] = useState("all");
   const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
   const [capacity, setCapacity] = useState<CapacitySettings>(getStoredCapacity);
+  const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
 
   const now = new Date();
   const [viewStartYear, setViewStartYear] = useState(now.getFullYear());
@@ -757,8 +759,9 @@ export default function Calendar() {
                         {isExpanded && items.map(({ sub, range }) => (
                           <div
                             key={sub.id}
-                            className="grid border-b bg-muted/20"
+                            className="grid border-b bg-muted/20 hover-elevate cursor-pointer"
                             style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                            onClick={() => setSelectedSubmission(sub)}
                             data-testid={`row-calendar-${sub.id}`}
                           >
                             <Tooltip>
@@ -877,7 +880,7 @@ export default function Calendar() {
               {unscheduled.map(({ sub }) => {
                 const dept = deptMap.get(sub.departmentId);
                 return (
-                  <div key={sub.id} className="flex items-center gap-3 p-2 rounded-md bg-muted/40" data-testid={`row-unscheduled-${sub.id}`}>
+                  <div key={sub.id} className="flex items-center gap-3 p-2 rounded-md bg-muted/40 hover-elevate cursor-pointer" onClick={() => setSelectedSubmission(sub)} data-testid={`row-unscheduled-${sub.id}`}>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{sub.activity}</p>
                       <span className="text-xs text-muted-foreground">{dept?.name} &middot; {sub.deliveryDate}</span>
@@ -897,6 +900,12 @@ export default function Calendar() {
           </CardContent>
         </Card>
       )}
+
+      <SubmissionDetailDialog
+        submission={selectedSubmission}
+        departmentName={selectedSubmission ? (deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown") : ""}
+        onClose={() => setSelectedSubmission(null)}
+      />
     </div>
   );
 }
