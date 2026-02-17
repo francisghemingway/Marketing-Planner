@@ -22,19 +22,22 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - "Submit & Add Another" for rapid bulk entry
 
 ### Marketing Services Team (Admin)
-- Click "Marketing Services Team Login" on landing page
+- Click "Marketing Team" button on landing page (prominent button, not small link)
 - Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Deadlines
 - Dashboard with stats across all departments (total, confirmed, tentative, pending approval, by function)
-- Approvals: Queue for reviewing, approving, or sending back late submissions with feedback notes
-- Calendar: 12-month Gantt-style timeline grouped by department with expandable rows, dept/function/status filters
-- All Submissions: filterable/searchable with detail dialogs, approval status filter, grouping by department/function/none (absorbed Work Mapping functionality)
+- Approvals: Queue for reviewing, approving, denying, or sending back late submissions with feedback notes
+- Calendar: 12-month Gantt-style timeline grouped by department with expandable rows, dept/function/status filters, capacity tracking summary rows per function
+- All Submissions: filterable/searchable with detail dialogs, approval status filter (approved/pending/sent_back/denied), grouping by department/function/none (absorbed Work Mapping functionality)
 - Deadlines: Manage quarterly submission windows by financial year
+- Capacity Tracking: Settings gear on calendar page opens popover to configure monthly capacity limits per function (Studio/Email/Web), stored in localStorage. Summary rows at bottom of calendar show usage counts per month with color-coded warnings (yellow at 80%, red with alert icon at 100%)
 
 ## Approval Workflow
 - Submissions within deadline window are auto-approved (approvalStatus = "approved")
 - Submissions outside deadline window get approvalStatus = "pending" and require admin review
-- Admin can approve or send back submissions with feedback notes (adminNotes)
+- Admin can approve, deny, or send back submissions with feedback notes (adminNotes)
+- Deny requires mandatory adminNotes explaining the reason
 - Sent back submissions appear in department user's home page for revision
+- Denied submissions appear in department user's home page with reason shown
 - UK financial year (April-March): Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar
 
 ## Project Structure
@@ -59,7 +62,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 Brand, CT&LS, EDI, Finance, Fundraising, Marketing, Patient Information, Patient Services, People Team, PPA, Register Development, Strategy & Planning, Youth & Supporter
 
 ## Database Schema
-- **submissions**: id, departmentId, activity, deliveryDate, workType, scope, functionsRequired, status, approvalStatus (approved/pending/sent_back), adminNotes, emailDetails, webDetails, studioDetails, generalNotes, submittedBy, createdAt, updatedAt
+- **submissions**: id, departmentId, activity, deliveryDate, workType, scope, functionsRequired, status, approvalStatus (approved/pending/sent_back/denied), adminNotes, emailDetails, webDetails, studioDetails, generalNotes, submittedBy, createdAt, updatedAt
 - **departments**: id, name, division
 - **planning_deadlines**: id, quarter (Q1-Q4), financialYear, deadlineDate, description, isActive, createdAt
 

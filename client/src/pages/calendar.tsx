@@ -16,7 +16,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Palette, Mail, Globe } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Palette, Mail, Globe, Settings2, AlertTriangle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { Submission, Department } from "@shared/schema";
 
 const MONTH_NAMES = [
@@ -422,11 +429,30 @@ interface DeptGroup {
   colorClass: string;
 }
 
+interface CapacitySettings {
+  studio: number;
+  email: number;
+  web: number;
+}
+
+function getStoredCapacity(): CapacitySettings {
+  try {
+    const stored = localStorage.getItem("an-capacity-settings");
+    if (stored) return JSON.parse(stored);
+  } catch {}
+  return { studio: 15, email: 10, web: 10 };
+}
+
+function saveCapacity(settings: CapacitySettings) {
+  localStorage.setItem("an-capacity-settings", JSON.stringify(settings));
+}
+
 export default function Calendar() {
   const [filterFunction, setFilterFunction] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterDept, setFilterDept] = useState("all");
   const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
+  const [capacity, setCapacity] = useState<CapacitySettings>(getStoredCapacity);
 
   const now = new Date();
   const [viewStartYear, setViewStartYear] = useState(now.getFullYear());
@@ -522,6 +548,23 @@ export default function Calendar() {
     return items.filter((p) => p.range && isInMonth(p.range, month, year)).length;
   }
 
+  function countByFunctionInMonth(month: number, year: number): { studio: number; email: number; web: number; total: number } {
+    const inMonth = scheduled.filter((p) => p.range && isInMonth(p.range, month, year));
+    const studio = inMonth.filter((p) => p.sub.functionsRequired.includes("Studio")).length;
+    const email = inMonth.filter((p) => p.sub.functionsRequired.includes("Email")).length;
+    const web = inMonth.filter((p) => p.sub.functionsRequired.includes("Web")).length;
+    return { studio, email, web, total: inMonth.length };
+  }
+
+  function updateCapacity(key: keyof CapacitySettings, rawValue: string) {
+    const parsed = parseInt(rawValue, 10);
+    if (isNaN(parsed) || parsed < 1) return;
+    const value = Math.min(parsed, 99);
+    const next = { ...capacity, [key]: value };
+    setCapacity(next);
+    saveCapacity(next);
+  }
+
   return (
     <div className="p-6 max-w-full mx-auto space-y-6">
       <div>
@@ -579,9 +622,65 @@ export default function Calendar() {
                 <SelectItem value="Tentative">Tentative</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-sm text-muted-foreground ml-auto" data-testid="text-calendar-count">
-              {scheduled.length} scheduled{unscheduled.length > 0 ? `, ${unscheduled.length} unscheduled` : ""}
-            </span>
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="text-sm text-muted-foreground" data-testid="text-calendar-count">
+                {scheduled.length} scheduled{unscheduled.length > 0 ? `, ${unscheduled.length} unscheduled` : ""}
+              </span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="icon" data-testid="button-capacity-settings">
+                    <Settings2 className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64" align="end">
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium">Monthly capacity limits</p>
+                    <p className="text-xs text-muted-foreground">Set the max projects per function per month</p>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Palette className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <Label className="text-xs w-12">Studio</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={capacity.studio}
+                          onChange={(e) => updateCapacity("studio", e.target.value)}
+                          className="h-8 w-16 text-xs"
+                          data-testid="input-capacity-studio"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <Label className="text-xs w-12">Email</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={capacity.email}
+                          onChange={(e) => updateCapacity("email", e.target.value)}
+                          className="h-8 w-16 text-xs"
+                          data-testid="input-capacity-email"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <Label className="text-xs w-12">Web</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={capacity.web}
+                          onChange={(e) => updateCapacity("web", e.target.value)}
+                          className="h-8 w-16 text-xs"
+                          data-testid="input-capacity-web"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -619,7 +718,8 @@ export default function Calendar() {
                     No projects in this time range
                   </div>
                 ) : (
-                  deptGroups.map(({ dept, items, colorClass }) => {
+                  <>
+                  {deptGroups.map(({ dept, items, colorClass }) => {
                     const isExpanded = expandedDepts.has(dept.id);
                     return (
                       <div key={dept.id}>
@@ -710,7 +810,53 @@ export default function Calendar() {
                         ))}
                       </div>
                     );
-                  })
+                  })}
+
+                  <div className="border-t-2">
+                    {([
+                      { key: "studio" as const, label: "Studio", icon: <Palette className="h-3 w-3" /> },
+                      { key: "email" as const, label: "Email", icon: <Mail className="h-3 w-3" /> },
+                      { key: "web" as const, label: "Web", icon: <Globe className="h-3 w-3" /> },
+                    ]).map(({ key, label, icon }) => (
+                      <div
+                        key={key}
+                        className="grid border-b last:border-b-0"
+                        style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                        data-testid={`row-capacity-${key}`}
+                      >
+                        <div className="p-2 border-r flex items-center gap-2 min-h-[40px] bg-muted/30">
+                          {icon}
+                          <span className="text-xs font-medium">{label}</span>
+                          <span className="text-[10px] text-muted-foreground ml-auto">/{capacity[key]}</span>
+                        </div>
+                        {months.map(({ month, year }, mi) => {
+                          const counts = countByFunctionInMonth(month, year);
+                          const count = counts[key];
+                          const cap = capacity[key];
+                          const ratio = cap > 0 ? count / cap : 0;
+                          const isOver = ratio >= 1;
+                          const isNear = ratio >= 0.8 && !isOver;
+                          const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                          return (
+                            <div
+                              key={mi}
+                              className={`border-r last:border-r-0 flex items-center justify-center min-h-[40px] ${isCurrentMonth ? "bg-primary/5" : ""} ${isOver ? "bg-destructive/10" : isNear ? "bg-yellow-500/10" : "bg-muted/30"}`}
+                            >
+                              {count > 0 && (
+                                <div className="flex items-center gap-1">
+                                  {isOver && <AlertTriangle className="h-3 w-3 text-destructive" />}
+                                  <span className={`text-xs font-semibold ${isOver ? "text-destructive" : isNear ? "text-yellow-600 dark:text-yellow-400" : "text-muted-foreground"}`}>
+                                    {count}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                  </>
                 )}
               </div>
             </div>

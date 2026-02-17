@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Plus, FileText, Palette, Mail, Globe, Trash2, Calendar, Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil } from "lucide-react";
+import { Plus, FileText, Palette, Mail, Globe, Trash2, Calendar, Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil, Ban } from "lucide-react";
 import { Link } from "wouter";
 import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department, PlanningDeadline } from "@shared/schema";
@@ -49,6 +49,7 @@ function getDaysUntil(date: Date): number {
 function approvalBadge(status: string) {
   if (status === "pending") return <Badge variant="secondary" className="text-xs">Pending Approval</Badge>;
   if (status === "sent_back") return <Badge variant="destructive" className="text-xs">Changes Requested</Badge>;
+  if (status === "denied") return <Badge variant="destructive" className="text-xs">Denied</Badge>;
   return null;
 }
 
@@ -96,6 +97,7 @@ export default function DepartmentHome() {
   const tentativeCount = submissions.filter((s) => s.status === "Tentative").length;
   const pendingApproval = submissions.filter((s) => s.approvalStatus === "pending");
   const sentBack = submissions.filter((s) => s.approvalStatus === "sent_back");
+  const denied = submissions.filter((s) => s.approvalStatus === "denied");
   const approvedSubmissions = submissions.filter((s) => s.approvalStatus === "approved" || !s.approvalStatus);
 
   const nextDeadline = deadlines ? getNextDeadline(deadlines) : null;
@@ -230,6 +232,42 @@ export default function DepartmentHome() {
         </div>
       )}
 
+      {denied.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Ban className="h-4 w-4 text-destructive" />
+            <h2 className="text-sm font-semibold" data-testid="text-denied-header">Denied ({denied.length})</h2>
+          </div>
+          <p className="text-xs text-muted-foreground mb-2">
+            These requests have been denied by the Marketing Services team.
+          </p>
+          {denied.map((sub) => (
+            <Card key={sub.id} className="border-destructive/20 opacity-70" data-testid={`card-denied-${sub.id}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start gap-4">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">{sub.activity}</p>
+                    {sub.adminNotes && (
+                      <div className="mt-2 p-3 rounded-md bg-destructive/5 border border-destructive/10">
+                        <p className="text-xs font-medium text-destructive mb-1">Reason:</p>
+                        <p className="text-xs text-muted-foreground">{sub.adminNotes}</p>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      <Badge variant="destructive" className="text-xs">Denied</Badge>
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Calendar className="h-3 w-3" />
+                        <span>{sub.deliveryDate}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
       {pendingApproval.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-2">
@@ -283,7 +321,7 @@ export default function DepartmentHome() {
             </Card>
           ))}
         </div>
-      ) : approvedSubmissions.length === 0 && pendingApproval.length === 0 && sentBack.length === 0 ? (
+      ) : approvedSubmissions.length === 0 && pendingApproval.length === 0 && sentBack.length === 0 && denied.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center">
             <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-40" />

@@ -74,15 +74,17 @@ export default function DepartmentSelect() {
           </Button>
         </div>
 
-        <div className="mt-10 pt-6 border-t">
-          <button
+        <div className="mt-8 pt-6 border-t">
+          <p className="text-xs text-muted-foreground mb-3">Marketing team access</p>
+          <Button
+            variant="outline"
+            className="w-full"
             onClick={handleAdminMode}
-            className="text-xs text-muted-foreground/70 hover:text-muted-foreground transition-colors inline-flex items-center gap-1.5"
             data-testid="button-admin-mode"
           >
-            <Shield className="h-3 w-3" />
-            Marketing Services Team
-          </button>
+            <Shield className="h-4 w-4 mr-2" />
+            Marketing Team
+          </Button>
         </div>
       </div>
     </div>

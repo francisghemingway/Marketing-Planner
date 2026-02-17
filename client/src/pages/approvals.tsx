@@ -15,14 +15,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { CheckCircle2, XCircle, Calendar, Palette, Mail, Globe, Inbox, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, Ban, Calendar, Palette, Mail, Globe, Inbox, Clock } from "lucide-react";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Approvals() {
   const { toast } = useToast();
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
-  const [sendBackNotes, setSendBackNotes] = useState("");
-  const [showSendBack, setShowSendBack] = useState(false);
+  const [feedbackNotes, setFeedbackNotes] = useState("");
+  const [actionMode, setActionMode] = useState<"none" | "send_back" | "deny">("none");
 
   const { data: allSubmissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
@@ -56,8 +56,25 @@ export default function Approvals() {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       toast({ title: "Sent back", description: "The request has been sent back with your feedback." });
       setSelectedSubmission(null);
-      setShowSendBack(false);
-      setSendBackNotes("");
+      setActionMode("none");
+      setFeedbackNotes("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const denyMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}/deny`, { adminNotes: notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Denied", description: "The request has been denied." });
+      setSelectedSubmission(null);
+      setActionMode("none");
+      setFeedbackNotes("");
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -133,7 +150,7 @@ export default function Approvals() {
             <Card
               key={sub.id}
               className="hover-elevate cursor-pointer"
-              onClick={() => { setSelectedSubmission(sub); setShowSendBack(false); setSendBackNotes(""); }}
+              onClick={() => { setSelectedSubmission(sub); setActionMode("none"); setFeedbackNotes(""); }}
               data-testid={`card-pending-${sub.id}`}
             >
               <CardContent className="p-4">
@@ -196,7 +213,7 @@ export default function Approvals() {
         </div>
       )}
 
-      <Dialog open={!!selectedSubmission} onOpenChange={(open) => { if (!open) { setSelectedSubmission(null); setShowSendBack(false); } }}>
+      <Dialog open={!!selectedSubmission} onOpenChange={(open) => { if (!open) { setSelectedSubmission(null); setActionMode("none"); } }}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {selectedSubmission && (
             <>
@@ -231,37 +248,62 @@ export default function Approvals() {
                 {selectedSubmission.studioDetails && <DetailField label="Studio Details" value={selectedSubmission.studioDetails} long />}
                 {selectedSubmission.generalNotes && <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />}
 
-                {showSendBack ? (
+                {actionMode !== "none" ? (
                   <div className="space-y-3 pt-2 border-t">
-                    <p className="text-sm font-medium">What changes do you need?</p>
+                    <p className="text-sm font-medium">
+                      {actionMode === "send_back" ? "What changes do you need?" : "Why is this request being denied?"}
+                    </p>
                     <Textarea
-                      value={sendBackNotes}
-                      onChange={(e) => setSendBackNotes(e.target.value)}
-                      placeholder="Let the team know what needs updating - be specific so they can fix it in one go..."
+                      value={feedbackNotes}
+                      onChange={(e) => setFeedbackNotes(e.target.value)}
+                      placeholder={actionMode === "send_back"
+                        ? "Let the team know what needs updating - be specific so they can fix it in one go..."
+                        : "Provide a reason for denying this request..."
+                      }
                       rows={3}
                       className="resize-none"
-                      data-testid="input-send-back-notes"
+                      data-testid="input-feedback-notes"
                     />
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" size="sm" onClick={() => setShowSendBack(false)}>
+                      <Button variant="outline" size="sm" onClick={() => setActionMode("none")}>
                         Cancel
                       </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={!sendBackNotes.trim() || sendBackMutation.isPending}
-                        onClick={() => sendBackMutation.mutate({ id: selectedSubmission.id, notes: sendBackNotes.trim() })}
-                        data-testid="button-confirm-send-back"
-                      >
-                        {sendBackMutation.isPending ? "Sending..." : "Send Back"}
-                      </Button>
+                      {actionMode === "send_back" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!feedbackNotes.trim() || sendBackMutation.isPending}
+                          onClick={() => sendBackMutation.mutate({ id: selectedSubmission.id, notes: feedbackNotes.trim() })}
+                          data-testid="button-confirm-send-back"
+                        >
+                          {sendBackMutation.isPending ? "Sending..." : "Send Back"}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={!feedbackNotes.trim() || denyMutation.isPending}
+                          onClick={() => denyMutation.mutate({ id: selectedSubmission.id, notes: feedbackNotes.trim() })}
+                          data-testid="button-confirm-deny"
+                        >
+                          {denyMutation.isPending ? "Denying..." : "Deny Request"}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ) : (
                   <DialogFooter className="gap-2">
                     <Button
+                      variant="destructive"
+                      onClick={() => setActionMode("deny")}
+                      data-testid="button-deny"
+                    >
+                      <Ban className="h-4 w-4 mr-1" />
+                      Deny
+                    </Button>
+                    <Button
                       variant="outline"
-                      onClick={() => setShowSendBack(true)}
+                      onClick={() => setActionMode("send_back")}
                       data-testid="button-send-back"
                     >
                       <XCircle className="h-4 w-4 mr-1" />

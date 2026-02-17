@@ -61,6 +61,21 @@ export async function registerRoutes(
     res.json(updated);
   });
 
+  app.patch("/api/submissions/:id/deny", async (req, res) => {
+    const existing = await storage.getSubmission(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Submission not found" });
+    const { adminNotes } = req.body || {};
+    if (!adminNotes) {
+      return res.status(400).json({ message: "Please provide a reason when denying a request." });
+    }
+    const updated = await storage.updateSubmission(req.params.id, {
+      approvalStatus: "denied",
+      status: "Denied",
+      adminNotes,
+    });
+    res.json(updated);
+  });
+
   app.patch("/api/submissions/:id/send-back", async (req, res) => {
     const existing = await storage.getSubmission(req.params.id);
     if (!existing) return res.status(404).json({ message: "Submission not found" });
