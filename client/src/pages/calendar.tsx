@@ -16,7 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ChevronLeft, ChevronRight, Palette, Mail, Globe } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Palette, Mail, Globe } from "lucide-react";
 import type { Submission, Department } from "@shared/schema";
 
 const MONTH_NAMES = [
@@ -208,16 +208,6 @@ function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
     }
   }
 
-  m = s.match(/^(\w+)\s*\/\s*(\w+)\s+(\d{4})(?:.*(?:launch|Sept|Aug|Jul|Jun|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May))/i);
-  if (m) {
-    const sm = findMonth(m[1]);
-    const em = findMonth(m[2]);
-    if (sm !== -1 && em !== -1) {
-      const yr = parseInt(m[3]);
-      return { startMonth: sm, startYear: yr, endMonth: em, endYear: em < sm ? yr + 1 : yr };
-    }
-  }
-
   m = s.match(/^FY\s+(\d{4})[-–](\d{2,4})\s+Q([1-4])(?:\s+(?:or|and)\s+Q([1-4]))?/i);
   if (m) {
     const fy = parseInt(m[1]);
@@ -335,7 +325,7 @@ function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
     return { startMonth: start.startMonth, startYear: start.startYear, endMonth: end.endMonth, endYear: end.endYear };
   }
 
-  m = s.match(/^(\d{2})[-\/](\d{2})\s+Q([1-4])\s+and\s+(\d{2})[-\/](\d{2})\s+Q([1-4])$/i);
+  m = s.match(/^(\d{2})\/(\d{2})\s+Q([1-4])\s+and\s+(\d{2})\/(\d{2})\s+Q([1-4])$/i);
   if (m) {
     const fy1 = 2000 + parseInt(m[1]);
     const fy2 = 2000 + parseInt(m[4]);
@@ -413,17 +403,7 @@ function isInMonth(range: ParsedDateRange, month: number, year: number): boolean
   return check >= rangeStart && check <= rangeEnd;
 }
 
-function getBarPosition(range: ParsedDateRange, month: number, year: number): "start" | "middle" | "end" | "single" {
-  const rangeStart = range.startYear * 12 + range.startMonth;
-  const rangeEnd = range.endYear * 12 + range.endMonth;
-  const check = year * 12 + month;
-  if (rangeStart === rangeEnd) return "single";
-  if (check === rangeStart) return "start";
-  if (check === rangeEnd) return "end";
-  return "middle";
-}
-
-const BAR_COLORS = [
+const DEPT_COLORS = [
   "bg-chart-1",
   "bg-chart-2",
   "bg-chart-3",
@@ -431,10 +411,22 @@ const BAR_COLORS = [
   "bg-chart-5",
 ];
 
+interface ParsedSub {
+  sub: Submission;
+  range: ParsedDateRange | null;
+}
+
+interface DeptGroup {
+  dept: Department;
+  items: ParsedSub[];
+  colorClass: string;
+}
+
 export default function Calendar() {
   const [filterFunction, setFilterFunction] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterDept, setFilterDept] = useState("all");
+  const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
 
   const now = new Date();
   const [viewStartYear, setViewStartYear] = useState(now.getFullYear());
@@ -467,13 +459,41 @@ export default function Calendar() {
     months.push({ month: m, year: y });
   }
 
-  const parsedSubmissions = filteredSubmissions.map((sub) => ({
+  const parsedSubmissions: ParsedSub[] = filteredSubmissions.map((sub) => ({
     sub,
     range: parseDeliveryDate(sub.deliveryDate),
   }));
 
   const scheduled = parsedSubmissions.filter((p) => p.range !== null);
   const unscheduled = parsedSubmissions.filter((p) => p.range === null);
+
+  const deptGroups: DeptGroup[] = [];
+  const deptOrder = departments?.filter((d) => {
+    return scheduled.some((p) => p.sub.departmentId === d.id);
+  }).sort((a, b) => a.name.localeCompare(b.name)) ?? [];
+
+  deptOrder.forEach((dept, idx) => {
+    const items = scheduled.filter((p) => p.sub.departmentId === dept.id);
+    if (items.length > 0) {
+      deptGroups.push({
+        dept,
+        items,
+        colorClass: DEPT_COLORS[idx % DEPT_COLORS.length],
+      });
+    }
+  });
+
+  function toggleDept(deptId: string) {
+    setExpandedDepts((prev) => {
+      const next = new Set(prev);
+      if (next.has(deptId)) {
+        next.delete(deptId);
+      } else {
+        next.add(deptId);
+      }
+      return next;
+    });
+  }
 
   function prevPeriod() {
     let nm = viewStartMonth - 3;
@@ -498,6 +518,10 @@ export default function Calendar() {
     return null;
   }
 
+  function countInMonth(items: ParsedSub[], month: number, year: number): number {
+    return items.filter((p) => p.range && isInMonth(p.range, month, year)).length;
+  }
+
   return (
     <div className="p-6 max-w-full mx-auto space-y-6">
       <div>
@@ -505,7 +529,7 @@ export default function Calendar() {
           Planning Calendar
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Visual timeline of projects across the planning period
+          Workload across departments by month - click a department to see individual projects
         </p>
       </div>
 
@@ -553,7 +577,6 @@ export default function Calendar() {
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Confirmed">Confirmed</SelectItem>
                 <SelectItem value="Tentative">Tentative</SelectItem>
-                <SelectItem value="Denied">Denied</SelectItem>
               </SelectContent>
             </Select>
             <span className="text-sm text-muted-foreground ml-auto" data-testid="text-calendar-count">
@@ -576,7 +599,7 @@ export default function Calendar() {
               <div className="min-w-[900px]">
                 <div className="grid border-b" style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}>
                   <div className="p-3 text-xs font-medium text-muted-foreground border-r">
-                    Project
+                    Department
                   </div>
                   {months.map(({ month, year }, i) => {
                     const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
@@ -585,77 +608,106 @@ export default function Calendar() {
                         key={i}
                         className={`p-3 text-xs font-medium text-center border-r last:border-r-0 ${isCurrentMonth ? "bg-primary/5 text-primary font-semibold" : "text-muted-foreground"}`}
                       >
-                        {MONTH_NAMES[month]} {year}
+                        {MONTH_NAMES[month]}
                       </div>
                     );
                   })}
                 </div>
 
-                {scheduled.length === 0 ? (
+                {deptGroups.length === 0 ? (
                   <div className="p-8 text-center text-muted-foreground text-sm">
                     No projects in this time range
                   </div>
                 ) : (
-                  scheduled.map(({ sub, range }, idx) => {
-                    const dept = deptMap.get(sub.departmentId);
-                    const colorClass = BAR_COLORS[idx % BAR_COLORS.length];
+                  deptGroups.map(({ dept, items, colorClass }) => {
+                    const isExpanded = expandedDepts.has(dept.id);
                     return (
-                      <div
-                        key={sub.id}
-                        className="grid border-b last:border-b-0"
-                        style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
-                        data-testid={`row-calendar-${sub.id}`}
-                      >
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <div className="p-2 border-r flex flex-col justify-center min-h-[48px]">
-                              <p className="text-xs font-medium truncate">{sub.activity}</p>
-                              <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                                <span className="text-[10px] text-muted-foreground">{dept?.name}</span>
-                                {sub.status === "Tentative" && (
-                                  <Badge variant="secondary" className="text-[10px] px-1 py-0">
-                                    Tentative
-                                  </Badge>
+                      <div key={dept.id}>
+                        <div
+                          className="grid border-b cursor-pointer hover-elevate"
+                          style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                          onClick={() => toggleDept(dept.id)}
+                          data-testid={`row-dept-${dept.id}`}
+                        >
+                          <div className="p-2 border-r flex items-center gap-2 min-h-[44px]">
+                            {isExpanded ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />}
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium truncate">{dept.name}</p>
+                              <p className="text-[10px] text-muted-foreground">{items.length} project{items.length !== 1 ? "s" : ""}</p>
+                            </div>
+                          </div>
+                          {months.map(({ month, year }, mi) => {
+                            const count = countInMonth(items, month, year);
+                            const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                            return (
+                              <div
+                                key={mi}
+                                className={`border-r last:border-r-0 flex items-center justify-center min-h-[44px] ${isCurrentMonth ? "bg-primary/5" : ""}`}
+                              >
+                                {count > 0 && (
+                                  <div className={`h-7 w-full mx-0.5 rounded-sm ${colorClass} flex items-center justify-center`} style={{ opacity: Math.min(0.3 + count * 0.15, 0.9) }}>
+                                    <span className="text-[10px] font-semibold text-white">{count}</span>
+                                  </div>
                                 )}
                               </div>
-                            </div>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-xs">
-                            <p className="font-medium text-sm">{sub.activity}</p>
-                            <p className="text-xs text-muted-foreground mt-1">{dept?.name} &middot; {sub.deliveryDate}</p>
-                            <div className="flex gap-1 mt-1">
-                              {sub.functionsRequired.map((fn) => (
-                                <Badge key={fn} variant="outline" className="text-xs gap-1">
-                                  {functionIcon(fn)}
-                                  {fn}
-                                </Badge>
-                              ))}
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
+                            );
+                          })}
+                        </div>
 
-                        {months.map(({ month, year }, mi) => {
-                          const inRange = range ? isInMonth(range, month, year) : false;
-                          const pos = range ? getBarPosition(range, month, year) : null;
-                          const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                        {isExpanded && items.map(({ sub, range }) => (
+                          <div
+                            key={sub.id}
+                            className="grid border-b bg-muted/20"
+                            style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                            data-testid={`row-calendar-${sub.id}`}
+                          >
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="p-2 pl-8 border-r flex flex-col justify-center min-h-[40px]">
+                                  <p className="text-[11px] truncate">{sub.activity}</p>
+                                  <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                                    {sub.status === "Tentative" && (
+                                      <Badge variant="secondary" className="text-[10px] px-1 py-0">Tentative</Badge>
+                                    )}
+                                    <span className="text-[10px] text-muted-foreground">{sub.deliveryDate}</span>
+                                  </div>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent side="right" className="max-w-xs">
+                                <p className="font-medium text-sm">{sub.activity}</p>
+                                <p className="text-xs text-muted-foreground mt-1">{dept.name} &middot; {sub.deliveryDate}</p>
+                                <div className="flex gap-1 mt-1">
+                                  {sub.functionsRequired.map((fn) => (
+                                    <Badge key={fn} variant="outline" className="text-xs gap-1">
+                                      {functionIcon(fn)}
+                                      {fn}
+                                    </Badge>
+                                  ))}
+                                </div>
+                                {sub.generalNotes && (
+                                  <p className="text-xs text-muted-foreground mt-1 max-w-[250px] line-clamp-2">{sub.generalNotes}</p>
+                                )}
+                              </TooltipContent>
+                            </Tooltip>
 
-                          return (
-                            <div
-                              key={mi}
-                              className={`border-r last:border-r-0 flex items-center min-h-[48px] ${isCurrentMonth ? "bg-primary/5" : ""}`}
-                            >
-                              {inRange && (
+                            {months.map(({ month, year }, mi) => {
+                              const inRange = range ? isInMonth(range, month, year) : false;
+                              const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                              return (
                                 <div
-                                  className={`h-6 w-full ${colorClass} ${sub.status === "Tentative" ? "opacity-40" : "opacity-70"} ${
-                                    pos === "start" ? "rounded-l-md ml-1" :
-                                    pos === "end" ? "rounded-r-md mr-1" :
-                                    pos === "single" ? "rounded-md mx-1" : ""
-                                  }`}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
+                                  key={mi}
+                                  className={`border-r last:border-r-0 flex items-center min-h-[40px] ${isCurrentMonth ? "bg-primary/5" : ""}`}
+                                >
+                                  {inRange && (
+                                    <div
+                                      className={`h-4 w-full ${colorClass} ${sub.status === "Tentative" ? "opacity-30" : "opacity-60"}`}
+                                    />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </div>
                     );
                   })
@@ -670,8 +722,11 @@ export default function Calendar() {
         <Card>
           <CardContent className="p-5">
             <h2 className="text-sm font-semibold font-heading mb-3" data-testid="text-unscheduled-heading">
-              Unscheduled Projects
+              Unscheduled ({unscheduled.length})
             </h2>
+            <p className="text-xs text-muted-foreground mb-3">
+              These projects have dates we couldn't parse into the calendar.
+            </p>
             <div className="space-y-2">
               {unscheduled.map(({ sub }) => {
                 const dept = deptMap.get(sub.departmentId);

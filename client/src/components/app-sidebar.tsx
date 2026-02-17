@@ -1,6 +1,6 @@
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, FileText, ClipboardList, Plus, CalendarDays, Building2, Shield, LogOut, CheckSquare, Clock } from "lucide-react";
+import { LayoutDashboard, FileText, Plus, CalendarDays, Building2, Shield, LogOut, CheckSquare, Clock } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -24,7 +24,6 @@ const adminNavItems = [
   { title: "Approvals", url: "/approvals", icon: CheckSquare },
   { title: "All Submissions", url: "/submissions", icon: FileText },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
-  { title: "Work Mapping", url: "/mapping", icon: ClipboardList },
   { title: "Deadlines", url: "/deadlines", icon: Clock },
 ];
 

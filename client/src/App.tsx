@@ -12,7 +12,6 @@ import Dashboard from "@/pages/dashboard";
 import DepartmentHome from "@/pages/department-home";
 import SubmitRequest from "@/pages/submit-request";
 import Submissions from "@/pages/submissions";
-import WorkMapping from "@/pages/work-mapping";
 import DepartmentSelect from "@/pages/department-select";
 import Calendar from "@/pages/calendar";
 import Approvals from "@/pages/approvals";
@@ -26,7 +25,6 @@ function AdminRouter() {
       <Route path="/submissions" component={Submissions} />
       <Route path="/submit" component={SubmitRequest} />
       <Route path="/calendar" component={Calendar} />
-      <Route path="/mapping" component={WorkMapping} />
       <Route path="/deadlines" component={Deadlines} />
       <Route component={NotFound} />
     </Switch>

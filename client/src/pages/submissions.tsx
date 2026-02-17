@@ -42,6 +42,8 @@ export default function Submissions() {
   const [filterDept, setFilterDept] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterFunction, setFilterFunction] = useState("all");
+  const [filterApproval, setFilterApproval] = useState("all");
+  const [groupBy, setGroupBy] = useState("none");
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const { toast } = useToast();
 
@@ -91,7 +93,8 @@ export default function Submissions() {
     const matchesDept = filterDept === "all" || sub.departmentId === filterDept;
     const matchesStatus = filterStatus === "all" || sub.status === filterStatus;
     const matchesFunction = filterFunction === "all" || sub.functionsRequired.includes(filterFunction);
-    return matchesSearch && matchesDept && matchesStatus && matchesFunction;
+    const matchesApproval = filterApproval === "all" || sub.approvalStatus === filterApproval;
+    return matchesSearch && matchesDept && matchesStatus && matchesFunction && matchesApproval;
   }) ?? [];
 
   const sorted = filtered.sort(
@@ -160,6 +163,27 @@ export default function Submissions() {
                 <SelectItem value="Web">Web</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={filterApproval} onValueChange={setFilterApproval}>
+              <SelectTrigger className="w-[150px]" data-testid="select-filter-approval">
+                <SelectValue placeholder="Approval" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Approvals</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="sent_back">Sent Back</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={groupBy} onValueChange={setGroupBy}>
+              <SelectTrigger className="w-[150px]" data-testid="select-group-by">
+                <SelectValue placeholder="Group by" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No grouping</SelectItem>
+                <SelectItem value="department">By Department</SelectItem>
+                <SelectItem value="function">By Function</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -192,55 +216,38 @@ export default function Submissions() {
           <p className="text-sm text-muted-foreground" data-testid="text-result-count">
             {sorted.length} result{sorted.length !== 1 ? "s" : ""}
           </p>
-          {sorted.map((sub) => {
-            const dept = deptMap.get(sub.departmentId);
-            return (
-              <Card
-                key={sub.id}
-                className="hover-elevate cursor-pointer"
-                onClick={() => setSelectedSubmission(sub)}
-                data-testid={`card-submission-${sub.id}`}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-4">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{sub.activity}</p>
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Building2 className="h-3 w-3" />
-                          <span>{dept?.name ?? "Unknown"}</span>
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Calendar className="h-3 w-3" />
-                          <span>{sub.deliveryDate}</span>
-                        </div>
-                        <Badge variant={sub.status === "Confirmed" ? "default" : sub.status === "Denied" ? "destructive" : "secondary"} className="text-xs">
-                          {sub.status}
-                        </Badge>
-                        <Badge variant={sub.workType === "BAU" ? "outline" : "secondary"} className="text-xs">
-                          {sub.workType}
-                        </Badge>
-                        {sub.approvalStatus === "pending" && (
-                          <Badge variant="secondary" className="text-xs">Pending Approval</Badge>
-                        )}
-                        {sub.approvalStatus === "sent_back" && (
-                          <Badge variant="destructive" className="text-xs">Sent Back</Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-1">
-                      {sub.functionsRequired.map((fn) => (
-                        <Badge key={fn} variant="outline" className="text-xs gap-1">
-                          {functionIcon(fn)}
-                          {fn}
-                        </Badge>
-                      ))}
-                    </div>
+          {groupBy === "none" ? (
+            sorted.map((sub) => (
+              <SubmissionCard key={sub.id} sub={sub} deptMap={deptMap} functionIcon={functionIcon} onClick={() => setSelectedSubmission(sub)} />
+            ))
+          ) : (
+            (() => {
+              const groups: Record<string, Submission[]> = {};
+              for (const sub of sorted) {
+                if (groupBy === "department") {
+                  const name = deptMap.get(sub.departmentId)?.name ?? "Unknown";
+                  if (!groups[name]) groups[name] = [];
+                  groups[name].push(sub);
+                } else if (groupBy === "function") {
+                  for (const fn of sub.functionsRequired) {
+                    if (!groups[fn]) groups[fn] = [];
+                    groups[fn].push(sub);
+                  }
+                }
+              }
+              return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([groupName, subs]) => (
+                <div key={groupName} className="space-y-2">
+                  <div className="flex items-center gap-2 pt-3">
+                    <h2 className="text-sm font-semibold" data-testid={`text-group-${groupName}`}>{groupName}</h2>
+                    <Badge variant="secondary" className="text-xs">{subs.length}</Badge>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                  {subs.map((sub) => (
+                    <SubmissionCard key={sub.id} sub={sub} deptMap={deptMap} functionIcon={functionIcon} onClick={() => setSelectedSubmission(sub)} />
+                  ))}
+                </div>
+              ));
+            })()
+          )}
         </div>
       )}
 
@@ -376,6 +383,60 @@ export default function Submissions() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function SubmissionCard({ sub, deptMap, functionIcon, onClick }: {
+  sub: Submission;
+  deptMap: Map<string, Department>;
+  functionIcon: (fn: string) => JSX.Element | null;
+  onClick: () => void;
+}) {
+  const dept = deptMap.get(sub.departmentId);
+  return (
+    <Card
+      className="hover-elevate cursor-pointer"
+      onClick={onClick}
+      data-testid={`card-submission-${sub.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-start gap-4">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium">{sub.activity}</p>
+            <div className="flex items-center gap-2 mt-2 flex-wrap">
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Building2 className="h-3 w-3" />
+                <span>{dept?.name ?? "Unknown"}</span>
+              </div>
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Calendar className="h-3 w-3" />
+                <span>{sub.deliveryDate}</span>
+              </div>
+              <Badge variant={sub.status === "Confirmed" ? "default" : sub.status === "Denied" ? "destructive" : "secondary"} className="text-xs">
+                {sub.status}
+              </Badge>
+              <Badge variant={sub.workType === "BAU" ? "outline" : "secondary"} className="text-xs">
+                {sub.workType}
+              </Badge>
+              {sub.approvalStatus === "pending" && (
+                <Badge variant="secondary" className="text-xs">Pending Approval</Badge>
+              )}
+              {sub.approvalStatus === "sent_back" && (
+                <Badge variant="destructive" className="text-xs">Sent Back</Badge>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-1">
+            {sub.functionsRequired.map((fn) => (
+              <Badge key={fn} variant="outline" className="text-xs gap-1">
+                {functionIcon(fn)}
+                {fn}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
