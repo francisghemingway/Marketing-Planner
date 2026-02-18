@@ -16,7 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Palette, Mail, Globe, Settings2, AlertTriangle } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Palette, Mail, Globe, Settings2, AlertTriangle, Calendar as CalendarIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -455,12 +455,44 @@ export default function Calendar() {
   const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set());
   const [capacity, setCapacity] = useState<CapacitySettings>(getStoredCapacity);
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
+  const [activeQuarter, setActiveQuarter] = useState<string | null>(null);
 
   const now = new Date();
+  const currentFYStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
   const [viewStartYear, setViewStartYear] = useState(now.getFullYear());
   const [viewStartMonth, setViewStartMonth] = useState(now.getMonth());
+  const [visibleMonths, setVisibleMonths] = useState(12);
 
-  const VISIBLE_MONTHS = 12;
+  const VISIBLE_MONTHS = visibleMonths;
+
+  const FY_QUARTERS = [
+    { label: "Q1", months: [3, 4, 5], startMonth: 3 },
+    { label: "Q2", months: [6, 7, 8], startMonth: 6 },
+    { label: "Q3", months: [9, 10, 11], startMonth: 9 },
+    { label: "Q4", months: [0, 1, 2], startMonth: 0 },
+  ];
+
+  function jumpToQuarter(q: typeof FY_QUARTERS[number], fyStart: number) {
+    const year = q.label === "Q4" ? fyStart + 1 : fyStart;
+    setViewStartMonth(q.startMonth);
+    setViewStartYear(year);
+    setVisibleMonths(3);
+    setActiveQuarter(`${q.label}-${fyStart}`);
+  }
+
+  function jumpToFullYear(fyStart: number) {
+    setViewStartMonth(3);
+    setViewStartYear(fyStart);
+    setVisibleMonths(12);
+    setActiveQuarter(`FY-${fyStart}`);
+  }
+
+  function resetView() {
+    setViewStartMonth(now.getMonth());
+    setViewStartYear(now.getFullYear());
+    setVisibleMonths(12);
+    setActiveQuarter(null);
+  }
 
   const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
@@ -524,19 +556,23 @@ export default function Calendar() {
   }
 
   function prevPeriod() {
-    let nm = viewStartMonth - 3;
+    const step = visibleMonths <= 3 ? 3 : 3;
+    let nm = viewStartMonth - step;
     let ny = viewStartYear;
     if (nm < 0) { nm += 12; ny -= 1; }
     setViewStartMonth(nm);
     setViewStartYear(ny);
+    setActiveQuarter(null);
   }
 
   function nextPeriod() {
-    let nm = viewStartMonth + 3;
+    const step = visibleMonths <= 3 ? 3 : 3;
+    let nm = viewStartMonth + step;
     let ny = viewStartYear;
     if (nm >= 12) { nm -= 12; ny += 1; }
     setViewStartMonth(nm);
     setViewStartYear(ny);
+    setActiveQuarter(null);
   }
 
   function functionIcon(fn: string) {
@@ -624,7 +660,7 @@ export default function Calendar() {
                 <SelectItem value="Tentative">Tentative</SelectItem>
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex items-center gap-2 ml-auto flex-wrap">
               <span className="text-sm text-muted-foreground" data-testid="text-calendar-count">
                 {scheduled.length} scheduled{unscheduled.length > 0 ? `, ${unscheduled.length} unscheduled` : ""}
               </span>
@@ -683,6 +719,54 @@ export default function Calendar() {
                 </PopoverContent>
               </Popover>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t">
+            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground mr-1">Jump to:</span>
+            {[currentFYStart, currentFYStart + 1].map((fyStart) => {
+              const fyLabel = `${fyStart}/${(fyStart + 1).toString().slice(-2)}`;
+              return (
+                <div key={fyStart} className="flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground font-medium">{fyLabel}:</span>
+                  {FY_QUARTERS.map((q) => (
+                    <Button
+                      key={`${q.label}-${fyStart}`}
+                      variant={activeQuarter === `${q.label}-${fyStart}` ? "default" : "outline"}
+                      size="sm"
+                      className="text-xs h-7 px-2"
+                      onClick={() => jumpToQuarter(q, fyStart)}
+                      data-testid={`button-quarter-${q.label}-${fyStart}`}
+                    >
+                      {q.label}
+                    </Button>
+                  ))}
+                  <Button
+                    variant={activeQuarter === `FY-${fyStart}` ? "default" : "outline"}
+                    size="sm"
+                    className="text-xs h-7 px-2"
+                    onClick={() => jumpToFullYear(fyStart)}
+                    data-testid={`button-fy-${fyStart}`}
+                  >
+                    Full Year
+                  </Button>
+                  {fyStart < currentFYStart + 1 && (
+                    <span className="text-muted-foreground mx-1">|</span>
+                  )}
+                </div>
+              );
+            })}
+            {activeQuarter && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs h-7 px-2 ml-1"
+                onClick={resetView}
+                data-testid="button-reset-view"
+              >
+                Reset
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
