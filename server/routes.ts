@@ -106,7 +106,11 @@ export async function registerRoutes(
   });
 
   app.post("/api/deadlines", async (req, res) => {
-    const parsed = insertDeadlineSchema.safeParse(req.body);
+    const body = { ...req.body };
+    if (typeof body.deadlineDate === "string") {
+      body.deadlineDate = new Date(body.deadlineDate);
+    }
+    const parsed = insertDeadlineSchema.safeParse(body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.message });
     }
@@ -117,7 +121,11 @@ export async function registerRoutes(
   app.patch("/api/deadlines/:id", async (req, res) => {
     const existing = await storage.getDeadline(req.params.id);
     if (!existing) return res.status(404).json({ message: "Deadline not found" });
-    const parsed = insertDeadlineSchema.partial().safeParse(req.body);
+    const body = { ...req.body };
+    if (typeof body.deadlineDate === "string") {
+      body.deadlineDate = new Date(body.deadlineDate);
+    }
+    const parsed = insertDeadlineSchema.partial().safeParse(body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.message });
     }
