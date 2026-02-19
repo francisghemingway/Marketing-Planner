@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, boolean, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -27,6 +27,8 @@ export const submissions = pgTable("submissions", {
   emailDetails: text("email_details"),
   webDetails: text("web_details"),
   studioDetails: text("studio_details"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
   generalNotes: text("general_notes"),
   submittedBy: text("submitted_by"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
