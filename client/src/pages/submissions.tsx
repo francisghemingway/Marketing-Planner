@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -20,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -32,7 +34,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy, Pencil } from "lucide-react";
+import { Calendar as CalendarWidget } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format, parse } from "date-fns";
+import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy, Pencil, CalendarIcon, CheckCircle2, XCircle, Ban } from "lucide-react";
 import { useLocation } from "wouter";
 import type { Submission, Department } from "@shared/schema";
 
@@ -45,6 +50,11 @@ export default function Submissions() {
   const [filterApproval, setFilterApproval] = useState("all");
   const [groupBy, setGroupBy] = useState("none");
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
+  const [actionMode, setActionMode] = useState<"none" | "send_back" | "deny">("none");
+  const [feedbackNotes, setFeedbackNotes] = useState("");
+  const [editingDates, setEditingDates] = useState(false);
+  const [editStartDate, setEditStartDate] = useState("");
+  const [editEndDate, setEditEndDate] = useState("");
   const { toast } = useToast();
 
   const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
@@ -63,6 +73,71 @@ export default function Submissions() {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       toast({ title: "Deleted", description: "Submission has been removed." });
       setSelectedSubmission(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateDatesMutation = useMutation({
+    mutationFn: async ({ id, startDate, endDate }: { id: string; startDate: string | null; endDate: string | null }) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}`, { startDate, endDate });
+      return res.json();
+    },
+    onSuccess: (data: Submission) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Dates updated", description: "The dates have been saved." });
+      setSelectedSubmission(data);
+      setEditingDates(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}/approve`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Approved", description: "The request has been approved." });
+      setSelectedSubmission(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const sendBackMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}/send-back`, { adminNotes: notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Sent back", description: "The request has been sent back with your feedback." });
+      setSelectedSubmission(null);
+      setActionMode("none");
+      setFeedbackNotes("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const denyMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+      const res = await apiRequest("PATCH", `/api/submissions/${id}/deny`, { adminNotes: notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Denied", description: "The request has been denied." });
+      setSelectedSubmission(null);
+      setActionMode("none");
+      setFeedbackNotes("");
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -237,14 +312,21 @@ export default function Submissions() {
         </div>
       )}
 
-      <Dialog open={!!selectedSubmission} onOpenChange={(open) => !open && setSelectedSubmission(null)}>
+      <Dialog open={!!selectedSubmission} onOpenChange={(open) => {
+        if (!open) {
+          setSelectedSubmission(null);
+          setActionMode("none");
+          setFeedbackNotes("");
+          setEditingDates(false);
+        }
+      }}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {selectedSubmission && (
             <>
               <DialogHeader>
                 <DialogTitle data-testid="text-detail-title">{selectedSubmission.activity}</DialogTitle>
                 <DialogDescription>
-                  Submitted by {selectedSubmission.submittedBy || "Unknown"} &middot;{" "}
+                  {deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown"} &middot; Submitted by {selectedSubmission.submittedBy || "Unknown"} &middot;{" "}
                   {new Date(selectedSubmission.createdAt).toLocaleDateString("en-GB", {
                     day: "numeric",
                     month: "short",
@@ -270,7 +352,145 @@ export default function Submissions() {
                       ))}
                     </div>
                   </div>
+                  {selectedSubmission.approvalStatus && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Approval Status</p>
+                      <Badge
+                        variant={selectedSubmission.approvalStatus === "approved" ? "default" : selectedSubmission.approvalStatus === "pending" ? "secondary" : "destructive"}
+                        className="text-xs"
+                      >
+                        {selectedSubmission.approvalStatus === "approved" ? "Approved" :
+                         selectedSubmission.approvalStatus === "pending" ? "Pending Approval" :
+                         selectedSubmission.approvalStatus === "sent_back" ? "Sent Back" :
+                         selectedSubmission.approvalStatus === "denied" ? "Denied" : selectedSubmission.approvalStatus}
+                      </Badge>
+                    </div>
+                  )}
                 </div>
+
+                {editingDates ? (
+                  <div className="space-y-3 border rounded-md p-3">
+                    <p className="text-sm font-medium">Edit dates</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <p className="text-xs text-muted-foreground">Start date</p>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className={`justify-start text-left font-normal ${!editStartDate ? "text-muted-foreground" : ""}`}
+                              data-testid="input-edit-start-date"
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {editStartDate
+                                ? format(parse(editStartDate, "yyyy-MM-dd", new Date()), "d MMM yyyy")
+                                : "Pick a date"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <CalendarWidget
+                              mode="single"
+                              selected={editStartDate ? parse(editStartDate, "yyyy-MM-dd", new Date()) : undefined}
+                              onSelect={(date: Date | undefined) => setEditStartDate(date ? format(date, "yyyy-MM-dd") : "")}
+                              initialFocus
+                            />
+                            {editStartDate && (
+                              <div className="p-2 border-t">
+                                <Button variant="ghost" size="sm" className="w-full" onClick={() => setEditStartDate("")}>
+                                  Clear
+                                </Button>
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <p className="text-xs text-muted-foreground">End date</p>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="outline"
+                              className={`justify-start text-left font-normal ${!editEndDate ? "text-muted-foreground" : ""}`}
+                              data-testid="input-edit-end-date"
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {editEndDate
+                                ? format(parse(editEndDate, "yyyy-MM-dd", new Date()), "d MMM yyyy")
+                                : "Pick a date"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <CalendarWidget
+                              mode="single"
+                              selected={editEndDate ? parse(editEndDate, "yyyy-MM-dd", new Date()) : undefined}
+                              onSelect={(date: Date | undefined) => setEditEndDate(date ? format(date, "yyyy-MM-dd") : "")}
+                              initialFocus
+                            />
+                            {editEndDate && (
+                              <div className="p-2 border-t">
+                                <Button variant="ghost" size="sm" className="w-full" onClick={() => setEditEndDate("")}>
+                                  Clear
+                                </Button>
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setEditingDates(false)}>
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={updateDatesMutation.isPending}
+                        onClick={() => {
+                          if (editStartDate && editEndDate && editEndDate < editStartDate) {
+                            toast({ title: "Invalid dates", description: "End date must be on or after start date", variant: "destructive" });
+                            return;
+                          }
+                          updateDatesMutation.mutate({
+                            id: selectedSubmission.id,
+                            startDate: editStartDate || null,
+                            endDate: editEndDate || null,
+                          });
+                        }}
+                        data-testid="button-save-dates"
+                      >
+                        {updateDatesMutation.isPending ? "Saving..." : "Save Dates"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="border rounded-md p-3">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-xs text-muted-foreground">Specific Dates</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditStartDate(selectedSubmission.startDate ?? "");
+                          setEditEndDate(selectedSubmission.endDate ?? "");
+                          setEditingDates(true);
+                        }}
+                        data-testid="button-edit-dates"
+                      >
+                        <Pencil className="h-3 w-3 mr-1" />
+                        Edit
+                      </Button>
+                    </div>
+                    {selectedSubmission.startDate || selectedSubmission.endDate ? (
+                      <p className="text-sm font-medium">
+                        {[
+                          selectedSubmission.startDate ? format(parse(selectedSubmission.startDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                          selectedSubmission.endDate ? format(parse(selectedSubmission.endDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                        ].filter(Boolean).join(" \u2013 ")}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No specific dates set</p>
+                    )}
+                  </div>
+                )}
 
                 {selectedSubmission.emailDetails && (
                   <DetailField label="Email Details" value={selectedSubmission.emailDetails} long />
@@ -284,58 +504,143 @@ export default function Submissions() {
                 {selectedSubmission.generalNotes && (
                   <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />
                 )}
+                {selectedSubmission.adminNotes && (
+                  <DetailField label="Admin Notes" value={selectedSubmission.adminNotes} long />
+                )}
 
-                <div className="flex justify-end gap-2 pt-2 flex-wrap">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      navigate(`/submit?edit=${selectedSubmission.id}`);
-                      setSelectedSubmission(null);
-                    }}
-                    data-testid="button-edit-submission"
-                  >
-                    <Pencil className="h-4 w-4 mr-1" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      navigate(`/submit?duplicate=${selectedSubmission.id}`);
-                      setSelectedSubmission(null);
-                    }}
-                    data-testid="button-duplicate-submission"
-                  >
-                    <Copy className="h-4 w-4 mr-1" />
-                    Duplicate
-                  </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" size="sm" data-testid="button-delete-submission">
-                        <Trash2 className="h-4 w-4 mr-1" />
-                        Delete
+                {actionMode !== "none" ? (
+                  <div className="space-y-3 pt-2 border-t">
+                    <p className="text-sm font-medium">
+                      {actionMode === "send_back" ? "What changes do you need?" : "Why is this request being denied?"}
+                    </p>
+                    <Textarea
+                      value={feedbackNotes}
+                      onChange={(e) => setFeedbackNotes(e.target.value)}
+                      placeholder={actionMode === "send_back"
+                        ? "Let the team know what needs updating..."
+                        : "Provide a reason for denying this request..."
+                      }
+                      rows={3}
+                      className="resize-none"
+                      data-testid="input-action-notes"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setActionMode("none")}>
+                        Cancel
                       </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete this submission?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This will permanently remove this planning request. This action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => deleteMutation.mutate(selectedSubmission.id)}
-                          data-testid="button-confirm-delete"
+                      {actionMode === "send_back" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!feedbackNotes.trim() || sendBackMutation.isPending}
+                          onClick={() => sendBackMutation.mutate({ id: selectedSubmission.id, notes: feedbackNotes.trim() })}
+                          data-testid="button-confirm-send-back"
                         >
-                          Delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
+                          {sendBackMutation.isPending ? "Sending..." : "Send Back"}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={!feedbackNotes.trim() || denyMutation.isPending}
+                          onClick={() => denyMutation.mutate({ id: selectedSubmission.id, notes: feedbackNotes.trim() })}
+                          data-testid="button-confirm-deny"
+                        >
+                          {denyMutation.isPending ? "Denying..." : "Deny Request"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between gap-2 pt-2 border-t flex-wrap">
+                    <div className="flex gap-2 flex-wrap">
+                      {selectedSubmission.approvalStatus !== "denied" && (
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setActionMode("deny")}
+                          data-testid="button-deny"
+                        >
+                          <Ban className="h-4 w-4 mr-1" />
+                          Deny
+                        </Button>
+                      )}
+                      {selectedSubmission.approvalStatus !== "sent_back" && selectedSubmission.approvalStatus !== "denied" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setActionMode("send_back")}
+                          data-testid="button-send-back"
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Send Back
+                        </Button>
+                      )}
+                      {selectedSubmission.approvalStatus !== "approved" && (
+                        <Button
+                          size="sm"
+                          onClick={() => approveMutation.mutate(selectedSubmission.id)}
+                          disabled={approveMutation.isPending}
+                          data-testid="button-approve"
+                        >
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          {approveMutation.isPending ? "Approving..." : "Approve"}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="flex gap-2 flex-wrap">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigate(`/submit?edit=${selectedSubmission.id}`);
+                          setSelectedSubmission(null);
+                        }}
+                        data-testid="button-edit-submission"
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigate(`/submit?duplicate=${selectedSubmission.id}`);
+                          setSelectedSubmission(null);
+                        }}
+                        data-testid="button-duplicate-submission"
+                      >
+                        <Copy className="h-4 w-4 mr-1" />
+                        Duplicate
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="destructive" size="sm" data-testid="button-delete-submission">
+                            <Trash2 className="h-4 w-4 mr-1" />
+                            Delete
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this submission?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove this planning request. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteMutation.mutate(selectedSubmission.id)}
+                              data-testid="button-confirm-delete"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}

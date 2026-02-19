@@ -9,6 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Palette, Mail, Globe, Pencil, Copy } from "lucide-react";
+import { format, parse } from "date-fns";
 import { useLocation } from "wouter";
 import type { Submission } from "@shared/schema";
 
@@ -58,6 +59,15 @@ export function SubmissionDetailDialog({ submission, departmentName, onClose, sh
               <div className="grid grid-cols-2 gap-4">
                 <DetailField label="Department" value={departmentName} />
                 <DetailField label="Delivery Date" value={submission.deliveryDate} />
+                {(submission.startDate || submission.endDate) && (
+                  <DetailField
+                    label="Specific Dates"
+                    value={[
+                      submission.startDate ? format(parse(submission.startDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                      submission.endDate ? format(parse(submission.endDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                    ].filter(Boolean).join(" \u2013 ")}
+                  />
+                )}
                 <DetailField label="Work Type" value={submission.workType} />
                 <DetailField label="Scope" value={submission.scope} />
                 <DetailField label="Status" value={submission.status} />

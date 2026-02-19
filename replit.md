@@ -62,7 +62,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 Brand, CT&LS, EDI, Finance, Fundraising, Marketing, Patient Information, Patient Services, People Team, PPA, Register Development, Strategy & Planning, Youth & Supporter
 
 ## Database Schema
-- **submissions**: id, departmentId, activity, deliveryDate, workType, scope, functionsRequired, status, approvalStatus (approved/pending/sent_back/denied), adminNotes, emailDetails, webDetails, studioDetails, generalNotes, submittedBy, createdAt, updatedAt
+- **submissions**: id, departmentId, activity, deliveryDate, startDate (optional, yyyy-MM-dd), endDate (optional, yyyy-MM-dd), workType, scope, functionsRequired, status, approvalStatus (approved/pending/sent_back/denied), adminNotes, emailDetails, webDetails, studioDetails, generalNotes, submittedBy, createdAt, updatedAt
 - **departments**: id, name, division
 - **planning_deadlines**: id, quarter (Q1-Q4), financialYear, deadlineDate, description, isActive, createdAt
 

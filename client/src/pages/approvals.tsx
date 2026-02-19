@@ -16,6 +16,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { CheckCircle2, XCircle, Ban, Calendar, Palette, Mail, Globe, Inbox, Clock } from "lucide-react";
+import { format, parse } from "date-fns";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Approvals() {
@@ -227,6 +228,15 @@ export default function Approvals() {
               <div className="space-y-4 mt-2">
                 <div className="grid grid-cols-2 gap-4">
                   <DetailField label="Delivery Date" value={selectedSubmission.deliveryDate} />
+                  {(selectedSubmission.startDate || selectedSubmission.endDate) && (
+                    <DetailField
+                      label="Specific Dates"
+                      value={[
+                        selectedSubmission.startDate ? format(parse(selectedSubmission.startDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                        selectedSubmission.endDate ? format(parse(selectedSubmission.endDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                      ].filter(Boolean).join(" \u2013 ")}
+                    />
+                  )}
                   <DetailField label="Work Type" value={selectedSubmission.workType} />
                   <DetailField label="Scope" value={selectedSubmission.scope} />
                   <DetailField label="Status" value={selectedSubmission.status} />

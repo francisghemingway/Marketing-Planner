@@ -35,6 +35,10 @@ export async function registerRoutes(
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.message });
     }
+    const { startDate, endDate } = parsed.data;
+    if (startDate && endDate && endDate < startDate) {
+      return res.status(400).json({ message: "End date must be on or after start date" });
+    }
     const sub = await storage.createSubmission(parsed.data);
     res.status(201).json(sub);
   });
@@ -45,6 +49,10 @@ export async function registerRoutes(
     const parsed = insertSubmissionSchema.partial().safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.message });
+    }
+    const merged = { ...existing, ...parsed.data };
+    if (merged.startDate && merged.endDate && merged.endDate < merged.startDate) {
+      return res.status(400).json({ message: "End date must be on or after start date" });
     }
     const updated = await storage.updateSubmission(req.params.id, parsed.data);
     res.json(updated);

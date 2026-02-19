@@ -29,7 +29,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, ArrowRight, Send, Plus, Palette, Mail, Globe, Clock, Info, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Send, Plus, Palette, Mail, Globe, Clock, Info, Check, CalendarIcon } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format, parse } from "date-fns";
 import { useDepartment } from "@/lib/department-context";
 import type { Department, Submission, PlanningDeadline } from "@shared/schema";
 
@@ -37,6 +40,8 @@ const formSchema = z.object({
   departmentId: z.string().min(1, "Please select a department"),
   activity: z.string().min(5, "Please describe the activity (at least 5 characters)"),
   deliveryDate: z.string().min(1, "Please provide a delivery date or timeframe"),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
   workType: z.string().min(1, "Please select the work type"),
   scope: z.string().min(1, "Please select the scope"),
   functionsRequired: z.array(z.string()).min(1, "Select at least one function"),
@@ -136,6 +141,8 @@ export default function SubmitRequest() {
       departmentId: selectedDeptId ?? "",
       activity: "",
       deliveryDate: "",
+      startDate: "",
+      endDate: "",
       workType: "BAU",
       scope: "",
       functionsRequired: [],
@@ -157,6 +164,8 @@ export default function SubmitRequest() {
         departmentId: selectedDeptId && !isAdmin ? selectedDeptId : prefillSource.departmentId,
         activity: prefillSource.activity,
         deliveryDate: prefillSource.deliveryDate,
+        startDate: prefillSource.startDate ?? "",
+        endDate: prefillSource.endDate ?? "",
         workType: prefillSource.workType,
         scope: prefillSource.scope,
         functionsRequired: prefillSource.functionsRequired,
@@ -177,7 +186,12 @@ export default function SubmitRequest() {
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const approvalStatus = isAdmin ? "approved" : (withinDeadline ? "approved" : "pending");
-      const payload = { ...values, approvalStatus };
+      const payload = {
+        ...values,
+        approvalStatus,
+        startDate: values.startDate || null,
+        endDate: values.endDate || null,
+      };
       if (isEditMode) {
         if (!isAdmin) {
           (payload as any).approvalStatus = "pending";
@@ -209,6 +223,8 @@ export default function SubmitRequest() {
           departmentId: keepDept,
           activity: "",
           deliveryDate: "",
+          startDate: "",
+          endDate: "",
           workType: "BAU",
           scope: "",
           functionsRequired: [],
@@ -263,6 +279,10 @@ export default function SubmitRequest() {
   }
 
   function onSubmit(values: FormValues) {
+    if (values.startDate && values.endDate && values.endDate < values.startDate) {
+      toast({ title: "Invalid dates", description: "End date must be on or after start date", variant: "destructive" });
+      return;
+    }
     mutation.mutate(values);
   }
 
@@ -387,10 +407,97 @@ export default function SubmitRequest() {
                       <FormControl>
                         <Input placeholder="e.g. July 2026, Q2, or a specific date" {...field} data-testid="input-delivery-date" />
                       </FormControl>
+                      <FormDescription>
+                        A general timeframe for this work
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="startDate"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Start date <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                className={`justify-start text-left font-normal ${!field.value ? "text-muted-foreground" : ""}`}
+                                data-testid="input-start-date"
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value
+                                  ? format(parse(field.value, "yyyy-MM-dd", new Date()), "d MMM yyyy")
+                                  : "Pick a date"}
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={field.value ? parse(field.value, "yyyy-MM-dd", new Date()) : undefined}
+                              onSelect={(date: Date | undefined) => field.onChange(date ? format(date, "yyyy-MM-dd") : "")}
+                              initialFocus
+                            />
+                            {field.value && (
+                              <div className="p-2 border-t">
+                                <Button variant="ghost" size="sm" className="w-full" onClick={() => field.onChange("")}>
+                                  Clear
+                                </Button>
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="endDate"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>End date <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                className={`justify-start text-left font-normal ${!field.value ? "text-muted-foreground" : ""}`}
+                                data-testid="input-end-date"
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value
+                                  ? format(parse(field.value, "yyyy-MM-dd", new Date()), "d MMM yyyy")
+                                  : "Pick a date"}
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={field.value ? parse(field.value, "yyyy-MM-dd", new Date()) : undefined}
+                              onSelect={(date: Date | undefined) => field.onChange(date ? format(date, "yyyy-MM-dd") : "")}
+                              initialFocus
+                            />
+                            {field.value && (
+                              <div className="p-2 border-t">
+                                <Button variant="ghost" size="sm" className="w-full" onClick={() => field.onChange("")}>
+                                  Clear
+                                </Button>
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 {isAdmin && (
                   <FormField
@@ -663,6 +770,15 @@ export default function SubmitRequest() {
                   <ReviewRow label="Department" value={deptName} />
                   <ReviewRow label="Project" value={values.activity} />
                   <ReviewRow label="Delivery" value={values.deliveryDate} />
+                  {(values.startDate || values.endDate) && (
+                    <ReviewRow
+                      label="Specific dates"
+                      value={[
+                        values.startDate ? format(parse(values.startDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                        values.endDate ? format(parse(values.endDate, "yyyy-MM-dd", new Date()), "d MMM yyyy") : "",
+                      ].filter(Boolean).join(" \u2013 ")}
+                    />
+                  )}
                   <ReviewRow label="Submitted by" value={values.submittedBy || "Not specified"} />
 
                   <div className="border-t pt-4">

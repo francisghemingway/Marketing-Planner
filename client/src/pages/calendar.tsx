@@ -51,6 +51,8 @@ interface ParsedDateRange {
   startYear: number;
   endMonth: number;
   endYear: number;
+  exactStart?: Date;
+  exactEnd?: Date;
 }
 
 function findMonth(str: string): number {
@@ -470,8 +472,8 @@ function generateWeeks(startMonth: number, startYear: number, numMonths: number)
 
 function isInWeek(range: ParsedDateRange, weekStart: Date): boolean {
   const weekEnd = new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000);
-  const rangeStartDate = new Date(range.startYear, range.startMonth, 1);
-  const rangeEndDate = new Date(range.endYear, range.endMonth + 1, 0);
+  const rangeStartDate = range.exactStart || new Date(range.startYear, range.startMonth, 1);
+  const rangeEndDate = range.exactEnd || new Date(range.endYear, range.endMonth + 1, 0);
   return weekStart <= rangeEndDate && weekEnd >= rangeStartDate;
 }
 
@@ -592,10 +594,32 @@ export default function Calendar() {
     months.push({ month: m, year: y });
   }
 
-  const parsedSubmissions: ParsedSub[] = filteredSubmissions.map((sub) => ({
-    sub,
-    range: parseDeliveryDate(sub.deliveryDate),
-  }));
+  const parsedSubmissions: ParsedSub[] = filteredSubmissions.map((sub) => {
+    let range: ParsedDateRange | null = null;
+    if (sub.startDate || sub.endDate) {
+      const start = sub.startDate ? new Date(sub.startDate + "T00:00:00") : null;
+      const end = sub.endDate ? new Date(sub.endDate + "T00:00:00") : null;
+      const s = start && !isNaN(start.getTime()) ? start : null;
+      const e = end && !isNaN(end.getTime()) ? end : null;
+      const validStart = s || e;
+      const validEnd = e || s;
+      if (validStart && validEnd) {
+        range = {
+          startMonth: validStart.getMonth(),
+          startYear: validStart.getFullYear(),
+          endMonth: validEnd.getMonth(),
+          endYear: validEnd.getFullYear(),
+          exactStart: validStart,
+          exactEnd: validEnd,
+        };
+      } else {
+        range = parseDeliveryDate(sub.deliveryDate);
+      }
+    } else {
+      range = parseDeliveryDate(sub.deliveryDate);
+    }
+    return { sub, range };
+  });
 
   const scheduled = parsedSubmissions.filter((p) => p.range !== null);
   const unscheduled = parsedSubmissions.filter((p) => p.range === null);
