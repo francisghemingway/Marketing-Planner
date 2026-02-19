@@ -404,6 +404,77 @@ function parseDeliveryDate(dateStr: string): ParsedDateRange | null {
   return null;
 }
 
+interface WeekInfo {
+  weekStart: Date;
+  month: number;
+  year: number;
+  dayOfMonth: number;
+}
+
+interface MonthGroup {
+  month: number;
+  year: number;
+  label: string;
+  weekCount: number;
+}
+
+function getMonday(d: Date): Date {
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(d.getFullYear(), d.getMonth(), diff);
+}
+
+function generateWeeks(startMonth: number, startYear: number, numMonths: number): { weeks: WeekInfo[]; monthGroups: MonthGroup[] } {
+  const weeks: WeekInfo[] = [];
+  const monthGroups: MonthGroup[] = [];
+
+  const rangeStart = new Date(startYear, startMonth, 1);
+  const endMonth = (startMonth + numMonths) % 12;
+  const endYear = startYear + Math.floor((startMonth + numMonths) / 12);
+  const rangeEnd = new Date(endYear, endMonth, 1);
+
+  const firstMonday = getMonday(rangeStart);
+
+  let current = new Date(firstMonday);
+  while (current < rangeEnd) {
+    const targetMonth = current < rangeStart ? startMonth : current.getMonth();
+    const targetYear = current < rangeStart ? startYear : current.getFullYear();
+    weeks.push({
+      weekStart: new Date(current),
+      month: targetMonth,
+      year: targetYear,
+      dayOfMonth: current.getDate(),
+    });
+    current = new Date(current.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+
+  let currentGroupMonth = -1;
+  let currentGroupYear = -1;
+  for (const week of weeks) {
+    if (week.month !== currentGroupMonth || week.year !== currentGroupYear) {
+      monthGroups.push({
+        month: week.month,
+        year: week.year,
+        label: MONTH_NAMES[week.month],
+        weekCount: 1,
+      });
+      currentGroupMonth = week.month;
+      currentGroupYear = week.year;
+    } else {
+      monthGroups[monthGroups.length - 1].weekCount++;
+    }
+  }
+
+  return { weeks, monthGroups };
+}
+
+function isInWeek(range: ParsedDateRange, weekStart: Date): boolean {
+  const weekEnd = new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000);
+  const rangeStartDate = new Date(range.startYear, range.startMonth, 1);
+  const rangeEndDate = new Date(range.endYear, range.endMonth + 1, 0);
+  return weekStart <= rangeEndDate && weekEnd >= rangeStartDate;
+}
+
 function isInMonth(range: ParsedDateRange, month: number, year: number): boolean {
   const rangeStart = range.startYear * 12 + range.startMonth;
   const rangeEnd = range.endYear * 12 + range.endMonth;
@@ -512,6 +583,8 @@ export default function Calendar() {
     return true;
   }) ?? [];
 
+  const { weeks, monthGroups } = generateWeeks(viewStartMonth, viewStartYear, VISIBLE_MONTHS);
+
   const months: { month: number; year: number }[] = [];
   for (let i = 0; i < VISIBLE_MONTHS; i++) {
     const m = (viewStartMonth + i) % 12;
@@ -556,8 +629,7 @@ export default function Calendar() {
   }
 
   function prevPeriod() {
-    const step = visibleMonths <= 3 ? 3 : 3;
-    let nm = viewStartMonth - step;
+    let nm = viewStartMonth - 3;
     let ny = viewStartYear;
     if (nm < 0) { nm += 12; ny -= 1; }
     setViewStartMonth(nm);
@@ -566,8 +638,7 @@ export default function Calendar() {
   }
 
   function nextPeriod() {
-    const step = visibleMonths <= 3 ? 3 : 3;
-    let nm = viewStartMonth + step;
+    let nm = viewStartMonth + 3;
     let ny = viewStartYear;
     if (nm >= 12) { nm -= 12; ny += 1; }
     setViewStartMonth(nm);
@@ -582,8 +653,8 @@ export default function Calendar() {
     return null;
   }
 
-  function countInMonth(items: ParsedSub[], month: number, year: number): number {
-    return items.filter((p) => p.range && isInMonth(p.range, month, year)).length;
+  function countInWeek(items: ParsedSub[], weekStart: Date): number {
+    return items.filter((p) => p.range && isInWeek(p.range, weekStart)).length;
   }
 
   function countByFunctionInMonth(month: number, year: number): { studio: number; email: number; web: number; total: number } {
@@ -603,6 +674,15 @@ export default function Calendar() {
     saveCapacity(next);
   }
 
+  const totalWeeks = weeks.length;
+  const lastMonth = months[VISIBLE_MONTHS - 1];
+  const firstMonth = months[0];
+
+  function isCurrentWeek(weekStart: Date): boolean {
+    const weekEnd = new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000);
+    return now >= weekStart && now <= weekEnd;
+  }
+
   return (
     <div className="p-6 max-w-full mx-auto space-y-6">
       <div>
@@ -610,7 +690,7 @@ export default function Calendar() {
           Planning Calendar
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Workload across departments by month - click a department to see individual projects
+          Workload across departments by week - click a department to see individual projects
         </p>
       </div>
 
@@ -622,7 +702,7 @@ export default function Calendar() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm font-medium min-w-[160px] text-center" data-testid="text-calendar-range">
-                {FULL_MONTH_NAMES[months[0].month]} {months[0].year} &ndash; {FULL_MONTH_NAMES[months[VISIBLE_MONTHS - 1].month]} {months[VISIBLE_MONTHS - 1].year}
+                {FULL_MONTH_NAMES[firstMonth.month]} {firstMonth.year} &ndash; {FULL_MONTH_NAMES[lastMonth.month]} {lastMonth.year}
               </span>
               <Button variant="outline" size="icon" onClick={nextPeriod} data-testid="button-calendar-next">
                 <ChevronRight className="h-4 w-4" />
@@ -781,19 +861,39 @@ export default function Calendar() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <div className="min-w-[900px]">
-                <div className="grid border-b" style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}>
-                  <div className="p-3 text-xs font-medium text-muted-foreground border-r">
+              <div style={{ minWidth: `${200 + totalWeeks * 48}px` }}>
+                <div className="grid border-b" style={{ gridTemplateColumns: `200px repeat(${totalWeeks}, 1fr)` }}>
+                  <div className="p-2 text-xs font-medium text-muted-foreground border-r" style={{ gridRow: "span 2" }}>
                     Department
                   </div>
-                  {months.map(({ month, year }, i) => {
-                    const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                  {monthGroups.map((mg, i) => {
+                    const isCurrentMonth = mg.month === now.getMonth() && mg.year === now.getFullYear();
+                    return (
+                      <div
+                        key={`mg-${i}`}
+                        className={`px-1 py-1.5 text-xs font-medium text-center border-r last:border-r-0 border-b ${isCurrentMonth ? "bg-primary/5 text-primary font-semibold" : "text-muted-foreground"}`}
+                        style={{ gridColumn: `span ${mg.weekCount}` }}
+                        data-testid={`header-month-${mg.label}-${mg.year}`}
+                      >
+                        {mg.label} {mg.year !== viewStartYear || VISIBLE_MONTHS > 6 ? `'${mg.year.toString().slice(-2)}` : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="grid border-b" style={{ gridTemplateColumns: `200px repeat(${totalWeeks}, 1fr)` }}>
+                  <div className="p-2 text-[10px] text-muted-foreground border-r">
+                    w/c
+                  </div>
+                  {weeks.map((w, i) => {
+                    const isCurrent = isCurrentWeek(w.weekStart);
                     return (
                       <div
                         key={i}
-                        className={`p-3 text-xs font-medium text-center border-r last:border-r-0 ${isCurrentMonth ? "bg-primary/5 text-primary font-semibold" : "text-muted-foreground"}`}
+                        className={`px-0.5 py-1.5 text-[10px] text-center border-r last:border-r-0 ${isCurrent ? "bg-primary/5 text-primary font-semibold" : "text-muted-foreground"}`}
+                        data-testid={`header-week-${i}`}
                       >
-                        {MONTH_NAMES[month]}
+                        {w.dayOfMonth}
                       </div>
                     );
                   })}
@@ -811,7 +911,7 @@ export default function Calendar() {
                       <div key={dept.id}>
                         <div
                           className="grid border-b cursor-pointer hover-elevate"
-                          style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                          style={{ gridTemplateColumns: `200px repeat(${totalWeeks}, 1fr)` }}
                           onClick={() => toggleDept(dept.id)}
                           data-testid={`row-dept-${dept.id}`}
                         >
@@ -822,17 +922,17 @@ export default function Calendar() {
                               <p className="text-[10px] text-muted-foreground">{items.length} project{items.length !== 1 ? "s" : ""}</p>
                             </div>
                           </div>
-                          {months.map(({ month, year }, mi) => {
-                            const count = countInMonth(items, month, year);
-                            const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                          {weeks.map((w, wi) => {
+                            const count = countInWeek(items, w.weekStart);
+                            const isCurrent = isCurrentWeek(w.weekStart);
                             return (
                               <div
-                                key={mi}
-                                className={`border-r last:border-r-0 flex items-center justify-center min-h-[44px] ${isCurrentMonth ? "bg-primary/5" : ""}`}
+                                key={wi}
+                                className={`border-r last:border-r-0 flex items-center justify-center min-h-[44px] ${isCurrent ? "bg-primary/5" : ""}`}
                               >
                                 {count > 0 && (
-                                  <div className={`h-7 w-full mx-0.5 rounded-sm ${colorClass} flex items-center justify-center`} style={{ opacity: Math.min(0.3 + count * 0.15, 0.9) }}>
-                                    <span className="text-[10px] font-semibold text-white">{count}</span>
+                                  <div className={`h-7 w-full mx-px rounded-sm ${colorClass} flex items-center justify-center`} style={{ opacity: Math.min(0.3 + count * 0.15, 0.9) }}>
+                                    <span className="text-[9px] font-semibold text-white">{count}</span>
                                   </div>
                                 )}
                               </div>
@@ -844,7 +944,7 @@ export default function Calendar() {
                           <div
                             key={sub.id}
                             className="grid border-b bg-muted/20 hover-elevate cursor-pointer"
-                            style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                            style={{ gridTemplateColumns: `200px repeat(${totalWeeks}, 1fr)` }}
                             onClick={() => setSelectedSubmission(sub)}
                             data-testid={`row-calendar-${sub.id}`}
                           >
@@ -877,13 +977,13 @@ export default function Calendar() {
                               </TooltipContent>
                             </Tooltip>
 
-                            {months.map(({ month, year }, mi) => {
-                              const inRange = range ? isInMonth(range, month, year) : false;
-                              const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                            {weeks.map((w, wi) => {
+                              const inRange = range ? isInWeek(range, w.weekStart) : false;
+                              const isCurrent = isCurrentWeek(w.weekStart);
                               return (
                                 <div
-                                  key={mi}
-                                  className={`border-r last:border-r-0 flex items-center min-h-[40px] ${isCurrentMonth ? "bg-primary/5" : ""}`}
+                                  key={wi}
+                                  className={`border-r last:border-r-0 flex items-center min-h-[40px] ${isCurrent ? "bg-primary/5" : ""}`}
                                 >
                                   {inRange && (
                                     <div
@@ -908,31 +1008,32 @@ export default function Calendar() {
                       <div
                         key={key}
                         className="grid border-b last:border-b-0"
-                        style={{ gridTemplateColumns: `200px repeat(${VISIBLE_MONTHS}, 1fr)` }}
+                        style={{ gridTemplateColumns: `200px repeat(${totalWeeks}, 1fr)` }}
                         data-testid={`row-capacity-${key}`}
                       >
                         <div className="p-2 border-r flex items-center gap-2 min-h-[40px] bg-muted/30">
                           {icon}
                           <span className="text-xs font-medium">{label}</span>
-                          <span className="text-[10px] text-muted-foreground ml-auto">/{capacity[key]}</span>
+                          <span className="text-[10px] text-muted-foreground ml-auto">/{capacity[key]}/mo</span>
                         </div>
-                        {months.map(({ month, year }, mi) => {
-                          const counts = countByFunctionInMonth(month, year);
+                        {weeks.map((w, wi) => {
+                          const counts = countByFunctionInMonth(w.month, w.year);
                           const count = counts[key];
                           const cap = capacity[key];
                           const ratio = cap > 0 ? count / cap : 0;
                           const isOver = ratio >= 1;
                           const isNear = ratio >= 0.8 && !isOver;
-                          const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
+                          const isCurrent = isCurrentWeek(w.weekStart);
+                          const isFirstWeekOfMonth = wi === 0 || weeks[wi - 1].month !== w.month;
                           return (
                             <div
-                              key={mi}
-                              className={`border-r last:border-r-0 flex items-center justify-center min-h-[40px] ${isCurrentMonth ? "bg-primary/5" : ""} ${isOver ? "bg-destructive/10" : isNear ? "bg-yellow-500/10" : "bg-muted/30"}`}
+                              key={wi}
+                              className={`border-r last:border-r-0 flex items-center justify-center min-h-[40px] ${isCurrent ? "bg-primary/5" : ""} ${isOver ? "bg-destructive/10" : isNear ? "bg-yellow-500/10" : "bg-muted/30"}`}
                             >
-                              {count > 0 && (
-                                <div className="flex items-center gap-1">
+                              {isFirstWeekOfMonth && count > 0 && (
+                                <div className="flex items-center gap-0.5">
                                   {isOver && <AlertTriangle className="h-3 w-3 text-destructive" />}
-                                  <span className={`text-xs font-semibold ${isOver ? "text-destructive" : isNear ? "text-yellow-600 dark:text-yellow-400" : "text-muted-foreground"}`}>
+                                  <span className={`text-[10px] font-semibold ${isOver ? "text-destructive" : isNear ? "text-yellow-600 dark:text-yellow-400" : "text-muted-foreground"}`}>
                                     {count}
                                   </span>
                                 </div>

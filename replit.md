@@ -26,7 +26,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Deadlines
 - Dashboard with stats across all departments (total, confirmed, tentative, pending approval, by function)
 - Approvals: Queue for reviewing, approving, denying, or sending back late submissions with feedback notes
-- Calendar: 12-month Gantt-style timeline grouped by department with expandable rows, dept/function/status filters, capacity tracking summary rows per function
+- Calendar: Weekly Gantt-style timeline grouped by department with expandable rows, weekly columns grouped under month headers (w/c dates), dept/function/status filters, FY quarter quick-navigation (Q1-Q4), capacity tracking summary rows per function
 - All Submissions: filterable/searchable with detail dialogs, approval status filter (approved/pending/sent_back/denied), grouping by department/function/none (absorbed Work Mapping functionality)
 - Deadlines: Manage quarterly submission windows by financial year
 - Capacity Tracking: Settings gear on calendar page opens popover to configure monthly capacity limits per function (Studio/Email/Web), stored in localStorage. Summary rows at bottom of calendar show usage counts per month with color-coded warnings (yellow at 80%, red with alert icon at 100%)
@@ -53,7 +53,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - `client/src/pages/submit-request.tsx` - Request form with duplicate, edit & add-another support
 - `client/src/pages/dashboard.tsx` - Admin planning dashboard with pending approval count
 - `client/src/pages/submissions.tsx` - Admin all-submissions view with approval status badges
-- `client/src/pages/calendar.tsx` - Admin calendar planning view
+- `client/src/pages/calendar.tsx` - Admin calendar planning view (weekly columns grouped under months, matching Excel work mapping format)
 - `client/src/pages/approvals.tsx` - Admin approval queue for reviewing late submissions
 - `client/src/pages/deadlines.tsx` - Admin deadline management by financial year
 - `client/src/components/app-sidebar.tsx` - Context-aware sidebar (dept vs admin nav, pending count badge)
