@@ -50,7 +50,7 @@ const formSchema = z.object({
   webDetails: z.string().optional(),
   studioDetails: z.string().optional(),
   generalNotes: z.string().optional(),
-  submittedBy: z.string().optional(),
+  submittedBy: z.string().min(1, "Your name is required"),
 });
 
 type FormValues = z.infer<typeof formSchema>;
