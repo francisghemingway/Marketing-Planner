@@ -75,7 +75,7 @@ export function StudioBriefDialog({ submission, departmentName }: StudioBriefDia
           submission.generalNotes ? `Notes: ${submission.generalNotes}` : "",
         ].filter(Boolean).join("\n"),
         brief: brief || null,
-        status: "planning",
+        status: "not-started",
         priority,
         tshirtSize: tshirtSize || null,
         copyRequired,

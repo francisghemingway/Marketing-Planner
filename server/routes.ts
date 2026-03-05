@@ -155,7 +155,7 @@ export async function registerRoutes(
       name,
       description: description || null,
       brief: brief || null,
-      status: status || "planning",
+      status: status || "not-started",
       priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium",
       tshirtSize: tshirtSize || null,
       copyRequired: !!copyRequired,
