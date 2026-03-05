@@ -146,5 +146,39 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.post("/api/studio-brief", async (req, res) => {
+    const { name, description, brief, status, priority, tshirtSize, copyRequired, startDate, dueDate, clientName } = req.body || {};
+    if (!name || typeof name !== "string") {
+      return res.status(400).json({ message: "Project name is required" });
+    }
+    const payload = {
+      name,
+      description: description || null,
+      brief: brief || null,
+      status: status || "planning",
+      priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium",
+      tshirtSize: tshirtSize || null,
+      copyRequired: !!copyRequired,
+      startDate: startDate || null,
+      dueDate: dueDate || null,
+      clientName: clientName || null,
+    };
+    try {
+      const response = await fetch("https://studio-planner-anthony.replit.app/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        return res.status(response.status).json({ message: text });
+      }
+      const data = await response.json();
+      res.status(201).json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Failed to send brief to Studio Planner" });
+    }
+  });
+
   return httpServer;
 }

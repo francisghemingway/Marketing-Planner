@@ -26,6 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Plus, FileText, Palette, Mail, Globe, Trash2, Calendar, Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil, Ban } from "lucide-react";
+import { StudioBriefDialog } from "@/components/studio-brief-dialog";
 import { Link } from "wouter";
 import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department, PlanningDeadline } from "@shared/schema";
@@ -432,7 +433,13 @@ export default function DepartmentHome() {
                   <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />
                 )}
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex justify-end gap-2 pt-2 flex-wrap">
+                  {selectedSubmission.functionsRequired.includes("Studio") && (
+                    <StudioBriefDialog
+                      submission={selectedSubmission}
+                      departmentName={currentDept?.name ?? "Unknown"}
+                    />
+                  )}
                   <Button
                     variant="outline"
                     size="sm"

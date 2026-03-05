@@ -38,6 +38,7 @@ import { Calendar as CalendarWidget } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format, parse } from "date-fns";
 import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy, Pencil, CalendarIcon, CheckCircle2, XCircle, Ban } from "lucide-react";
+import { StudioBriefDialog } from "@/components/studio-brief-dialog";
 import { useLocation } from "wouter";
 import type { Submission, Department } from "@shared/schema";
 
@@ -589,6 +590,12 @@ export default function Submissions() {
                       )}
                     </div>
                     <div className="flex gap-2 flex-wrap">
+                      {selectedSubmission.functionsRequired.includes("Studio") && (
+                        <StudioBriefDialog
+                          submission={selectedSubmission}
+                          departmentName={deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown"}
+                        />
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

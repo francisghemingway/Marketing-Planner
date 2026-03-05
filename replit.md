@@ -40,6 +40,14 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - Denied submissions appear in department user's home page with reason shown
 - UK financial year (April-March): Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar
 
+## Studio Brief Integration
+- "Brief Studio" button appears on submissions that have "Studio" in functionsRequired
+- Available in both admin All Submissions dialog and department home detail dialog
+- Opens a form pre-filled with submission data (activity, department, dates, studio details)
+- User can set priority, t-shirt size, copy required, and adjust dates before sending
+- Sends brief as a new project to the external Studio Planner app via server-side proxy (POST /api/studio-brief)
+- Studio Planner: https://studio-planner-anthony.replit.app
+
 ## Project Structure
 - `shared/schema.ts` - Drizzle schema for departments, submissions, and planning_deadlines
 - `server/db.ts` - Database connection
@@ -57,6 +65,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 - `client/src/pages/approvals.tsx` - Admin approval queue for reviewing late submissions
 - `client/src/pages/deadlines.tsx` - Admin deadline management by financial year
 - `client/src/components/app-sidebar.tsx` - Context-aware sidebar (dept vs admin nav, pending count badge)
+- `client/src/components/studio-brief-dialog.tsx` - "Brief Studio" dialog that sends briefs to the external Studio Planner app
 
 ## Departments
 Brand, CT&LS, EDI, Finance, Fundraising, Marketing, Patient Information, Patient Services, People Team, PPA, Register Development, Strategy & Planning, Youth & Supporter
@@ -79,3 +88,4 @@ Brand, CT&LS, EDI, Finance, Fundraising, Marketing, Patient Information, Patient
 - POST /api/deadlines - Create deadline
 - PATCH /api/deadlines/:id - Update deadline
 - DELETE /api/deadlines/:id - Delete deadline
+- POST /api/studio-brief - Proxy to Studio Planner app (forwards brief as project to https://studio-planner-anthony.replit.app/api/projects)
