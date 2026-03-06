@@ -594,6 +594,7 @@ export default function Submissions() {
                         <StudioBriefDialog
                           submission={selectedSubmission}
                           departmentName={deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown"}
+                          divisionName={deptMap.get(selectedSubmission.departmentId)?.division ?? ""}
                         />
                       )}
                       <Button

@@ -438,6 +438,7 @@ export default function DepartmentHome() {
                     <StudioBriefDialog
                       submission={selectedSubmission}
                       departmentName={currentDept?.name ?? "Unknown"}
+                      divisionName={currentDept?.division ?? ""}
                     />
                   )}
                   <Button
