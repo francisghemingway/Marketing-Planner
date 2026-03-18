@@ -12,6 +12,7 @@ import { useDepartment } from "@/lib/department-context";
 import { useLocation } from "wouter";
 import { Shield } from "lucide-react";
 import type { Department } from "@shared/schema";
+import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
 export default function DepartmentSelect() {
   const { selectDepartment, setAdminMode } = useDepartment();
@@ -39,9 +40,7 @@ export default function DepartmentSelect() {
     <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="w-full max-w-sm text-center">
         <div className="flex items-center justify-center mb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-lg font-heading">
-            AN
-          </div>
+          <img src={anthonyNolanLogo} alt="Anthony Nolan" className="h-16 w-16 rounded-md object-cover" />
         </div>
         <h1 className="text-2xl font-semibold font-heading" data-testid="text-select-title">
           Planning Hub

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDepartment } from "@/lib/department-context";
 import type { Department, Submission } from "@shared/schema";
+import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
 const adminNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -61,9 +62,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-bold text-sm font-heading">
-            AN
-          </div>
+          <img src={anthonyNolanLogo} alt="Anthony Nolan" className="h-9 w-9 rounded-md object-cover" />
           <div className="flex flex-col">
             <span className="text-sm font-semibold font-heading" data-testid="text-app-title">Marketing Services</span>
             <span className="text-xs text-sidebar-foreground/60">Planning Hub</span>
