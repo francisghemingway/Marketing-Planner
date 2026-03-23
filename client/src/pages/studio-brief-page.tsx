@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -16,11 +15,10 @@ import {
 } from "@/components/ui/select";
 import {
   Palette, Send, CheckCircle2, ArrowLeft, User, FolderOpen,
-  Paintbrush, Globe, Mail, StickyNote, Settings2, ChevronRight,
+  Paintbrush, Globe, Mail, StickyNote, Settings2, Building2,
 } from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
 import { useLocation } from "wouter";
-import { ThemeToggle } from "@/components/theme-toggle";
 import type { Department } from "@shared/schema";
 import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
@@ -37,15 +35,14 @@ const ASSETS_OPTIONS = [
   "Video and/or editing", "Don't know / please advise",
 ];
 
-function PillSelect({ options, selected, onChange, testIdPrefix, cols = 3 }: {
+function PillSelect({ options, selected, onChange, testIdPrefix }: {
   options: string[];
   selected: string[];
   onChange: (vals: string[]) => void;
   testIdPrefix: string;
-  cols?: number;
 }) {
   return (
-    <div className={`flex flex-wrap gap-2`}>
+    <div className="flex flex-wrap gap-2">
       {options.map((opt) => {
         const active = selected.includes(opt);
         return (
@@ -95,8 +92,16 @@ function ButtonGroup({ options, value, onChange, testIdPrefix }: {
   );
 }
 
-function FieldHint({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-muted-foreground mt-1">{children}</p>;
+function DateInput({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId: string }) {
+  return (
+    <input
+      type="date"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      data-testid={testId}
+      className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+    />
+  );
 }
 
 function SectionCard({ number, icon: Icon, title, color, children }: {
@@ -107,13 +112,13 @@ function SectionCard({ number, icon: Icon, title, color, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <div className="border border-border bg-card overflow-hidden" id={`section-${number}`}>
+    <div className="border border-border bg-card overflow-hidden">
       <div className={`flex items-center gap-3 px-5 py-4 border-b border-border ${color}`}>
-        <div className="flex items-center justify-center h-8 w-8 rounded-full bg-white/20 text-white font-bold text-sm flex-shrink-0">
+        <div className="flex items-center justify-center h-7 w-7 rounded-full bg-white/20 text-white font-bold text-xs flex-shrink-0">
           {number}
         </div>
-        <Icon className="h-5 w-5 text-white flex-shrink-0" />
-        <h2 className="font-semibold font-heading text-white text-base">{title}</h2>
+        <Icon className="h-4 w-4 text-white flex-shrink-0" />
+        <h2 className="font-semibold font-heading text-white text-sm tracking-wide uppercase">{title}</h2>
       </div>
       <div className="p-5 space-y-5">
         {children}
@@ -122,12 +127,15 @@ function SectionCard({ number, icon: Icon, title, color, children }: {
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-sm font-medium">{label}</Label>
+      <Label className="text-sm font-medium">
+        {label}
+        {required && <span className="text-destructive ml-1">*</span>}
+      </Label>
       {children}
-      {hint && <FieldHint>{hint}</FieldHint>}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -139,12 +147,14 @@ function getInitialState() {
     isMapped: "",
     notMappedReason: "",
     workTypeDetail: "",
+    whatAreWeUpdating: "",
     doneBefore: "",
     creativeDeliveryDate: "",
     creativeDeliveryDate2: "",
     launchDate: "",
     dependencies: "",
     knowWhatYouWant: "",
+    initialThoughts: "",
     teamsNeeded: [] as string[],
     whatIsIt: "",
     projectedOutcome: "",
@@ -154,6 +164,7 @@ function getInitialState() {
     relevantLinks: "",
     stakeholders: "",
     needCreativeConcept: "",
+    conceptDirection: "",
     assetsNeeded: [] as string[],
     emailQuantityDetail: "",
     existingCopy: "",
@@ -162,6 +173,7 @@ function getInitialState() {
     outsideBrand: "",
     webEdits: "",
     webRequestType: "",
+    webPageDetails: "",
     emailType: "",
     emailJourneyDetail: "",
     emailTemplate: "",
@@ -181,12 +193,14 @@ export default function StudioBriefPage() {
   const [, navigate] = useLocation();
   const [submitted, setSubmitted] = useState(false);
   const [adminDeptId, setAdminDeptId] = useState("");
+  const [userDeptId, setUserDeptId] = useState("");
 
   const { data: departments } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
   });
 
-  const effectiveDeptId = isAdmin ? adminDeptId : (selectedDeptId ?? "");
+  const needsDeptSelect = isAdmin ? true : !selectedDeptId;
+  const effectiveDeptId = isAdmin ? adminDeptId : (selectedDeptId ?? userDeptId);
   const currentDept = departments?.find((d) => d.id === effectiveDeptId);
   const departmentName = currentDept?.name ?? "";
   const divisionName = currentDept?.division ?? "";
@@ -195,16 +209,12 @@ export default function StudioBriefPage() {
   const set = <K extends keyof typeof form>(key: K, val: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: val }));
 
-  const handleTeamsChange = (vals: string[]) => {
-    set("teamsNeeded", vals);
-  };
-
   const showWeb = form.teamsNeeded.includes("Web");
   const showEmail = form.teamsNeeded.includes("Email");
 
   const compileBrief = (): string => {
     const lines: string[] = [];
-    const add = (label: string, val: string) => { if (val.trim()) lines.push(`${label}: ${val.trim()}`); };
+    const add = (label: string, val: string) => { if (val?.trim()) lines.push(`${label}: ${val.trim()}`); };
     const addSection = (title: string) => { lines.push(""); lines.push(`--- ${title} ---`); };
 
     addSection("BASIC INFORMATION");
@@ -213,14 +223,18 @@ export default function StudioBriefPage() {
     add("Division", divisionName);
     add("Project/Activity Name", form.projectName);
     add("Mapped in schedule", form.isMapped);
-    if (form.isMapped === "no" && form.notMappedReason) add("Reason not mapped", form.notMappedReason);
-    add("Work type", form.workTypeDetail === "bau" ? "BAU work" : form.workTypeDetail === "redo" ? "Redo/update of existing" : form.workTypeDetail === "rebrand" ? "Needs redoing in new brand" : form.workTypeDetail === "new" ? "New project/piece of work" : "");
+    if (form.isMapped === "no") add("Reason not mapped", form.notMappedReason);
+    const workTypeLabel = { bau: "BAU work", redo: "Redo/update of existing", rebrand: "Needs redoing in new brand", new: "New project/piece of work" }[form.workTypeDetail] ?? "";
+    add("Work type", workTypeLabel);
+    if (["redo", "rebrand"].includes(form.workTypeDetail)) add("What are we updating", form.whatAreWeUpdating);
     add("Done before", form.doneBefore);
     add("Creative delivery date", form.creativeDeliveryDate);
     add("Creative delivery date (part 2)", form.creativeDeliveryDate2);
     add("Launch/go live date", form.launchDate);
     add("Dependencies", form.dependencies);
-    add("Know what you want", form.knowWhatYouWant === "know" ? "I know what I want" : form.knowWhatYouWant === "idea" ? "I have an idea but would like advice" : form.knowWhatYouWant === "advise" ? "I don't know – please advise" : "");
+    const knowLabel = { know: "I know what I want", idea: "I have an idea but would like advice", advise: "I don't know – please advise" }[form.knowWhatYouWant] ?? "";
+    add("Know what you want", knowLabel);
+    if (form.knowWhatYouWant === "advise" && form.initialThoughts) add("Initial thoughts", form.initialThoughts);
     if (form.teamsNeeded.length) add("Teams needed", form.teamsNeeded.join(", "));
 
     addSection("PROJECT INFORMATION");
@@ -234,6 +248,7 @@ export default function StudioBriefPage() {
 
     addSection("CREATIVE");
     add("Full creative concept needed", form.needCreativeConcept);
+    if (form.needCreativeConcept === "yes") add("Concept direction", form.conceptDirection);
     if (form.assetsNeeded.length) add("Proposed assets", form.assetsNeeded.join(", "));
     add("Email quantity/detail", form.emailQuantityDetail);
     add("Existing/draft copy", form.existingCopy);
@@ -241,17 +256,18 @@ export default function StudioBriefPage() {
     add("CTAs/messaging", form.ctasMessaging);
     add("Outside brand/mindsets", form.outsideBrand);
 
-    if (form.teamsNeeded.includes("Web")) {
+    if (showWeb) {
       addSection("WEBSITE");
-      add("Making edits yourself or need support", form.webEdits === "self" ? "Making edits myself (trained)" : form.webEdits === "support" ? "Need web team support" : "");
-      add("Request type", form.webRequestType === "update" ? "Webpage update" : form.webRequestType === "new" ? "New webpage/section" : form.webRequestType === "structural" ? "Structural change" : form.webRequestType === "other" ? "Something else" : "");
+      add("Web edits", form.webEdits === "self" ? "Making edits myself (trained)" : form.webEdits === "support" ? "Need web team support" : "");
+      add("Request type", { update: "Webpage update", new: "New webpage/section", structural: "Structural change", other: "Something else" }[form.webRequestType] ?? "");
+      add("Page details", form.webPageDetails);
     }
 
-    if (form.teamsNeeded.includes("Email")) {
+    if (showEmail) {
       addSection("EMAIL");
-      add("Email type", form.emailType === "one-off-basic" ? "One-off email (basic)" : form.emailType === "one-off-dynamic" ? "One-off email (dynamic content)" : form.emailType === "journey" ? "Email journey/automation" : "");
+      add("Email type", { "one-off-basic": "One-off email (basic)", "one-off-dynamic": "One-off email (dynamic content)", journey: "Email journey/automation" }[form.emailType] ?? "");
       if (form.emailType === "journey") add("Journey detail", form.emailJourneyDetail);
-      add("Template", form.emailTemplate === "standard" ? "Standard template" : form.emailTemplate === "newsletter" ? "Newsletter template" : form.emailTemplate === "unknown" ? "Unknown" : "");
+      add("Template", { standard: "Standard template", newsletter: "Newsletter template", unknown: "Unknown" }[form.emailTemplate] ?? "");
       add("Specify template", form.emailTemplateSpecify);
       add("A/B testing", form.abTesting);
       if (form.abTesting === "yes") add("A/B elements to test", form.abElements);
@@ -274,8 +290,8 @@ export default function StudioBriefPage() {
         description: [
           `Department: ${departmentName}`,
           divisionName ? `Division: ${divisionName}` : "",
-          `Lead: ${form.activityLead}`,
-          `Delivery: ${form.creativeDeliveryDate}`,
+          form.activityLead ? `Lead: ${form.activityLead}` : "",
+          form.creativeDeliveryDate ? `Delivery: ${form.creativeDeliveryDate}` : "",
         ].filter(Boolean).join("\n"),
         brief: briefText || null,
         status: "not-started",
@@ -283,10 +299,14 @@ export default function StudioBriefPage() {
         tshirtSize: form.tshirtSize || null,
         copyRequired: form.teamsNeeded.includes("Copy"),
         startDate: null,
-        dueDate: null,
+        dueDate: form.creativeDeliveryDate || null,
         clientName: departmentName,
       };
       const res = await apiRequest("POST", "/api/studio-brief", projectData);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Unknown error" }));
+        throw new Error(err.message || "Failed to send brief");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -304,16 +324,12 @@ export default function StudioBriefPage() {
     setSubmitted(false);
   };
 
+  const canSend = !!departmentName && !sendBriefMutation.isPending;
+
   const standaloneHeader = (
     <header className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-background sticky top-0 z-50">
       <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate("/")}
-          data-testid="button-back-home"
-          className="gap-1.5"
-        >
+        <Button variant="ghost" size="sm" onClick={() => navigate("/")} data-testid="button-back-home" className="gap-1.5">
           <ArrowLeft className="h-4 w-4" />
           Back
         </Button>
@@ -323,7 +339,6 @@ export default function StudioBriefPage() {
           <span className="text-sm font-semibold font-heading">Brief Studio</span>
         </div>
       </div>
-      <ThemeToggle />
     </header>
   );
 
@@ -340,12 +355,8 @@ export default function StudioBriefPage() {
             <p className="text-muted-foreground mt-2 max-w-sm">Your studio brief has been sent to the Studio Planner. The team will review it and be in touch.</p>
           </div>
           <div className="flex gap-3">
-            <Button onClick={handleReset} data-testid="button-submit-another">
-              Submit another brief
-            </Button>
-            <Button variant="outline" onClick={() => navigate("/")} data-testid="button-go-home">
-              Back to home
-            </Button>
+            <Button onClick={handleReset} data-testid="button-submit-another">Submit another brief</Button>
+            <Button variant="outline" onClick={() => navigate("/")} data-testid="button-go-home">Back to home</Button>
           </div>
         </div>
       </div>
@@ -363,16 +374,22 @@ export default function StudioBriefPage() {
               <Palette className="h-6 w-6 text-primary" />
               <h1 className="text-2xl font-bold font-heading" data-testid="text-page-title">Studio Brief</h1>
             </div>
-            <p className="text-muted-foreground">
-              Tell us about your project. The more detail you give us, the faster we can get started.
-            </p>
+            <p className="text-muted-foreground">Tell us about your project. The more detail you give us, the faster we can get started.</p>
           </div>
 
-          {isAdmin && (
-            <div className="mb-6 p-4 border-2 border-primary/30 bg-primary/5">
-              <Label className="text-sm font-semibold mb-2 block">Submitting on behalf of</Label>
-              <Select value={adminDeptId} onValueChange={setAdminDeptId}>
-                <SelectTrigger data-testid="select-admin-dept" className="max-w-xs">
+          {needsDeptSelect && (
+            <div className="mb-6 p-5 border-2 border-primary/40 bg-primary/5">
+              <div className="flex items-center gap-2 mb-3">
+                <Building2 className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold">
+                  {isAdmin ? "Submitting on behalf of" : "Your department"}
+                </span>
+              </div>
+              <Select
+                value={isAdmin ? adminDeptId : userDeptId}
+                onValueChange={isAdmin ? setAdminDeptId : setUserDeptId}
+              >
+                <SelectTrigger data-testid="select-dept" className="max-w-xs bg-background">
                   <SelectValue placeholder="Select department..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -381,6 +398,16 @@ export default function StudioBriefPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {departmentName && (
+                <p className="text-xs text-muted-foreground mt-2">{departmentName} — {divisionName}</p>
+              )}
+            </div>
+          )}
+
+          {!needsDeptSelect && (
+            <div className="mb-6 flex items-center gap-3 px-4 py-3 bg-muted/50 border border-border text-sm">
+              <Building2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <span><span className="font-medium">{departmentName}</span> <span className="text-muted-foreground">— {divisionName}</span></span>
             </div>
           )}
 
@@ -391,30 +418,15 @@ export default function StudioBriefPage() {
                 <Field label="Your name">
                   <Input value={form.activityLead} onChange={(e) => set("activityLead", e.target.value)} placeholder="Who's leading this?" data-testid="input-activity-lead" />
                 </Field>
-                <Field label="Project / activity name">
+                <Field label="Project / activity name" required>
                   <Input value={form.projectName} onChange={(e) => set("projectName", e.target.value)} placeholder="e.g. Annual Report 2026" data-testid="input-project-name" />
-                </Field>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Team">
-                  <Input value={departmentName} disabled className="bg-muted" data-testid="input-team" />
-                </Field>
-                <Field label="Division">
-                  <Input value={divisionName} disabled className="bg-muted" data-testid="input-division" />
                 </Field>
               </div>
 
               <Field label="Is this mapped in the schedule?">
                 <ButtonGroup
-                  options={[
-                    { value: "yes", label: "Yes" },
-                    { value: "yes-moved", label: "Yes, but may move" },
-                    { value: "no", label: "Not yet" },
-                  ]}
-                  value={form.isMapped}
-                  onChange={(v) => set("isMapped", v)}
-                  testIdPrefix="btn-mapped"
+                  options={[{ value: "yes", label: "Yes" }, { value: "yes-moved", label: "Yes, but may move" }, { value: "no", label: "Not yet" }]}
+                  value={form.isMapped} onChange={(v) => set("isMapped", v)} testIdPrefix="btn-mapped"
                 />
               </Field>
 
@@ -427,9 +439,7 @@ export default function StudioBriefPage() {
                       { value: "planned-not-submitted", label: "Planned but not submitted" },
                       { value: "other", label: "Other" },
                     ]}
-                    value={form.notMappedReason}
-                    onChange={(v) => set("notMappedReason", v)}
-                    testIdPrefix="btn-not-mapped"
+                    value={form.notMappedReason} onChange={(v) => set("notMappedReason", v)} testIdPrefix="btn-not-mapped"
                   />
                 </Field>
               )}
@@ -442,50 +452,55 @@ export default function StudioBriefPage() {
                     { value: "rebrand", label: "New brand" },
                     { value: "new", label: "New work" },
                   ]}
-                  value={form.workTypeDetail}
-                  onChange={(v) => set("workTypeDetail", v)}
-                  testIdPrefix="btn-work-type"
+                  value={form.workTypeDetail} onChange={(v) => set("workTypeDetail", v)} testIdPrefix="btn-work-type"
                 />
               </Field>
+
+              {(form.workTypeDetail === "redo" || form.workTypeDetail === "rebrand") && (
+                <Field label="What are we updating / redoing?" hint="Link to existing assets or describe what needs changing">
+                  <Textarea value={form.whatAreWeUpdating} onChange={(e) => set("whatAreWeUpdating", e.target.value)} placeholder="Describe what exists and what needs to change..." rows={2} className="resize-none" data-testid="input-what-updating" />
+                </Field>
+              )}
 
               <Field label="Has this been done before?" hint="Paste a link to previous assets if you have them">
                 <Input value={form.doneBefore} onChange={(e) => set("doneBefore", e.target.value)} placeholder="No, or paste a link..." data-testid="input-done-before" />
               </Field>
 
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Creative delivery date" hint="Can be approximate e.g. Q1, June 2026">
-                  <Input value={form.creativeDeliveryDate} onChange={(e) => set("creativeDeliveryDate", e.target.value)} placeholder="e.g. June 2026" data-testid="input-creative-delivery" />
+              <div className="grid grid-cols-3 gap-4">
+                <Field label="Creative delivery date">
+                  <DateInput value={form.creativeDeliveryDate} onChange={(v) => set("creativeDeliveryDate", v)} testId="input-creative-delivery" />
                 </Field>
                 <Field label="Part 2 delivery (if staggered)">
-                  <Input value={form.creativeDeliveryDate2} onChange={(e) => set("creativeDeliveryDate2", e.target.value)} placeholder="e.g. Q2 for extra assets" data-testid="input-creative-delivery-2" />
+                  <DateInput value={form.creativeDeliveryDate2} onChange={(v) => set("creativeDeliveryDate2", v)} testId="input-creative-delivery-2" />
                 </Field>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
                 <Field label="Launch / go live date">
-                  <Input value={form.launchDate} onChange={(e) => set("launchDate", e.target.value)} placeholder="e.g. September 2026" data-testid="input-launch-date" />
+                  <DateInput value={form.launchDate} onChange={(v) => set("launchDate", v)} testId="input-launch-date" />
                 </Field>
               </div>
 
               <Field label="Any dependencies?" hint="e.g. External events, partner timelines, annual leave">
-                <Textarea value={form.dependencies} onChange={(e) => set("dependencies", e.target.value)} placeholder="Anything we need to know about that could affect timing..." rows={2} className="resize-none" data-testid="input-dependencies" />
+                <Textarea value={form.dependencies} onChange={(e) => set("dependencies", e.target.value)} placeholder="Anything that could affect timing..." rows={2} className="resize-none" data-testid="input-dependencies" />
               </Field>
 
               <Field label="How clear is your vision for this?">
                 <ButtonGroup
                   options={[
                     { value: "know", label: "I know exactly what I want" },
-                    { value: "idea", label: "I have an idea, would like advice" },
+                    { value: "idea", label: "I have an idea, want advice" },
                     { value: "advise", label: "Please advise!" },
                   ]}
-                  value={form.knowWhatYouWant}
-                  onChange={(v) => set("knowWhatYouWant", v)}
-                  testIdPrefix="btn-know-what"
+                  value={form.knowWhatYouWant} onChange={(v) => set("knowWhatYouWant", v)} testIdPrefix="btn-know-what"
                 />
               </Field>
 
-              <Field label="Which teams do you need?" hint="Select all that apply — this will unlock extra sections below">
-                <PillSelect options={TEAMS_OPTIONS} selected={form.teamsNeeded} onChange={handleTeamsChange} testIdPrefix="pill-team" />
+              {form.knowWhatYouWant === "advise" && (
+                <Field label="Any initial thoughts to share?" hint="Even rough ideas are helpful">
+                  <Textarea value={form.initialThoughts} onChange={(e) => set("initialThoughts", e.target.value)} placeholder="Mood board links, references, rough ideas..." rows={2} className="resize-none" data-testid="input-initial-thoughts" />
+                </Field>
+              )}
+
+              <Field label="Which teams do you need?" hint="Select all that apply — Web and Email unlock extra sections below">
+                <PillSelect options={TEAMS_OPTIONS} selected={form.teamsNeeded} onChange={(v) => set("teamsNeeded", v)} testIdPrefix="pill-team" />
               </Field>
             </SectionCard>
 
@@ -516,22 +531,27 @@ export default function StudioBriefPage() {
             <SectionCard number={3} icon={Paintbrush} title="Creative" color="bg-[#1e6e1e]">
               <Field label="Do you need a full creative concept?" hint="Creative concepts are reserved for large or priority projects">
                 <ButtonGroup
-                  options={[
-                    { value: "yes", label: "Yes please" },
-                    { value: "no", label: "No, just assets" },
-                    { value: "unsure", label: "Not sure" },
-                  ]}
-                  value={form.needCreativeConcept}
-                  onChange={(v) => set("needCreativeConcept", v)}
-                  testIdPrefix="btn-creative-concept"
+                  options={[{ value: "yes", label: "Yes please" }, { value: "no", label: "No, just assets" }, { value: "unsure", label: "Not sure" }]}
+                  value={form.needCreativeConcept} onChange={(v) => set("needCreativeConcept", v)} testIdPrefix="btn-creative-concept"
                 />
               </Field>
+
+              {form.needCreativeConcept === "yes" && (
+                <Field label="Any direction for the concept?" hint="References, mood boards, words that describe the feel">
+                  <Textarea value={form.conceptDirection} onChange={(e) => set("conceptDirection", e.target.value)} placeholder="Share links, describe a feeling, reference other campaigns..." rows={2} className="resize-none" data-testid="input-concept-direction" />
+                </Field>
+              )}
+
               <Field label="What assets do you need?" hint="Select everything you think you'll need">
                 <PillSelect options={ASSETS_OPTIONS} selected={form.assetsNeeded} onChange={(v) => set("assetsNeeded", v)} testIdPrefix="pill-asset" />
               </Field>
-              <Field label="If multiple emails — how many and what kind?">
-                <Input value={form.emailQuantityDetail} onChange={(e) => set("emailQuantityDetail", e.target.value)} placeholder="e.g. 3 emails for welcome journey..." data-testid="input-email-quantity" />
-              </Field>
+
+              {form.assetsNeeded.some(a => a.toLowerCase().includes("email")) && (
+                <Field label="If multiple emails — how many and what kind?">
+                  <Input value={form.emailQuantityDetail} onChange={(e) => set("emailQuantityDetail", e.target.value)} placeholder="e.g. 3 emails for welcome journey..." data-testid="input-email-quantity" />
+                </Field>
+              )}
+
               <Field label="Do you have existing or draft copy?">
                 <Textarea value={form.existingCopy} onChange={(e) => set("existingCopy", e.target.value)} placeholder="Paste copy here or link to a doc..." rows={2} className="resize-none" data-testid="input-existing-copy" />
               </Field>
@@ -550,13 +570,8 @@ export default function StudioBriefPage() {
               <SectionCard number={4} icon={Globe} title="Website" color="bg-[#246b6b]">
                 <Field label="Are you making edits yourself or do you need the web team?">
                   <ButtonGroup
-                    options={[
-                      { value: "self", label: "I'm trained — doing it myself" },
-                      { value: "support", label: "I need web team support" },
-                    ]}
-                    value={form.webEdits}
-                    onChange={(v) => set("webEdits", v)}
-                    testIdPrefix="btn-web-edits"
+                    options={[{ value: "self", label: "I'm trained — doing it myself" }, { value: "support", label: "I need web team support" }]}
+                    value={form.webEdits} onChange={(v) => set("webEdits", v)} testIdPrefix="btn-web-edits"
                   />
                 </Field>
                 <Field label="What type of web request is this?">
@@ -567,11 +582,14 @@ export default function StudioBriefPage() {
                       { value: "structural", label: "Structural change" },
                       { value: "other", label: "Something else" },
                     ]}
-                    value={form.webRequestType}
-                    onChange={(v) => set("webRequestType", v)}
-                    testIdPrefix="btn-web-type"
+                    value={form.webRequestType} onChange={(v) => set("webRequestType", v)} testIdPrefix="btn-web-type"
                   />
                 </Field>
+                {form.webRequestType && (
+                  <Field label="Which pages are affected? Any more detail?">
+                    <Textarea value={form.webPageDetails} onChange={(e) => set("webPageDetails", e.target.value)} placeholder="URLs, page names, or describe what needs doing..." rows={2} className="resize-none" data-testid="input-web-page-details" />
+                  </Field>
+                )}
               </SectionCard>
             )}
 
@@ -584,9 +602,7 @@ export default function StudioBriefPage() {
                       { value: "one-off-dynamic", label: "One-off (dynamic content)" },
                       { value: "journey", label: "Journey / automation" },
                     ]}
-                    value={form.emailType}
-                    onChange={(v) => set("emailType", v)}
-                    testIdPrefix="btn-email-type"
+                    value={form.emailType} onChange={(v) => set("emailType", v)} testIdPrefix="btn-email-type"
                   />
                 </Field>
                 {form.emailType === "journey" && (
@@ -596,14 +612,8 @@ export default function StudioBriefPage() {
                 )}
                 <Field label="Which template?">
                   <ButtonGroup
-                    options={[
-                      { value: "standard", label: "Standard" },
-                      { value: "newsletter", label: "Newsletter" },
-                      { value: "unknown", label: "I'm not sure" },
-                    ]}
-                    value={form.emailTemplate}
-                    onChange={(v) => set("emailTemplate", v)}
-                    testIdPrefix="btn-email-template"
+                    options={[{ value: "standard", label: "Standard" }, { value: "newsletter", label: "Newsletter" }, { value: "unknown", label: "I'm not sure" }]}
+                    value={form.emailTemplate} onChange={(v) => set("emailTemplate", v)} testIdPrefix="btn-email-template"
                   />
                 </Field>
                 {form.emailTemplate && form.emailTemplate !== "unknown" && (
@@ -613,13 +623,8 @@ export default function StudioBriefPage() {
                 )}
                 <Field label="A/B testing?">
                   <ButtonGroup
-                    options={[
-                      { value: "yes", label: "Yes" },
-                      { value: "no", label: "No" },
-                    ]}
-                    value={form.abTesting}
-                    onChange={(v) => set("abTesting", v)}
-                    testIdPrefix="btn-ab-testing"
+                    options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
+                    value={form.abTesting} onChange={(v) => set("abTesting", v)} testIdPrefix="btn-ab-testing"
                   />
                 </Field>
                 {form.abTesting === "yes" && (
@@ -634,8 +639,8 @@ export default function StudioBriefPage() {
             )}
 
             <SectionCard number={showWeb && showEmail ? 6 : showWeb || showEmail ? 5 : 4} icon={StickyNote} title="Anything else?" color="bg-[#4a4a4a]">
-              <Field label="Any other information?" hint="Anything we haven't covered that would help us">
-                <Textarea value={form.otherInfo} onChange={(e) => set("otherInfo", e.target.value)} placeholder="Constraints, sensitivities, key stakeholder preferences, inspiration..." rows={4} className="resize-none" data-testid="input-other-info" />
+              <Field label="Any other information?" hint="Constraints, sensitivities, stakeholder preferences, inspiration">
+                <Textarea value={form.otherInfo} onChange={(e) => set("otherInfo", e.target.value)} placeholder="Anything we haven't covered that would help us..." rows={4} className="resize-none" data-testid="input-other-info" />
               </Field>
             </SectionCard>
 
@@ -644,47 +649,32 @@ export default function StudioBriefPage() {
                 <Settings2 className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Studio Settings</span>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-6">
                 <Field label="Priority">
                   <ButtonGroup
-                    options={[
-                      { value: "low", label: "Low" },
-                      { value: "medium", label: "Medium" },
-                      { value: "high", label: "High" },
-                      { value: "urgent", label: "Urgent" },
-                    ]}
-                    value={form.priority}
-                    onChange={(v) => set("priority", v || "medium")}
-                    testIdPrefix="btn-priority"
+                    options={[{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" }]}
+                    value={form.priority} onChange={(v) => set("priority", v || "medium")} testIdPrefix="btn-priority"
                   />
                 </Field>
                 <Field label="Estimated size (T-shirt sizing)">
                   <ButtonGroup
-                    options={[
-                      { value: "XS", label: "XS" },
-                      { value: "S", label: "S" },
-                      { value: "M", label: "M" },
-                      { value: "L", label: "L" },
-                      { value: "XL", label: "XL" },
-                    ]}
-                    value={form.tshirtSize}
-                    onChange={(v) => set("tshirtSize", v)}
-                    testIdPrefix="btn-tshirt"
+                    options={[{ value: "XS", label: "XS" }, { value: "S", label: "S" }, { value: "M", label: "M" }, { value: "L", label: "L" }, { value: "XL", label: "XL" }]}
+                    value={form.tshirtSize} onChange={(v) => set("tshirtSize", v)} testIdPrefix="btn-tshirt"
                   />
                 </Field>
               </div>
             </div>
 
-            {isAdmin && !adminDeptId && (
-              <p className="text-sm text-muted-foreground text-right" data-testid="text-admin-dept-required">
-                Select a department above before sending.
+            {!canSend && !sendBriefMutation.isPending && (
+              <p className="text-sm text-muted-foreground text-right" data-testid="text-dept-required">
+                {!departmentName ? "Select a department above before sending." : ""}
               </p>
             )}
 
             <div className="flex justify-end pb-8">
               <Button
                 onClick={() => sendBriefMutation.mutate()}
-                disabled={sendBriefMutation.isPending || !departmentName}
+                disabled={!canSend}
                 data-testid="button-send-brief"
                 size="lg"
                 className="gap-2 px-8"
