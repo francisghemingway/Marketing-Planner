@@ -16,6 +16,7 @@ import DepartmentSelect from "@/pages/department-select";
 import Calendar from "@/pages/calendar";
 import Approvals from "@/pages/approvals";
 import Deadlines from "@/pages/deadlines";
+import StudioBriefPage from "@/pages/studio-brief-page";
 
 function AdminRouter() {
   return (
@@ -26,6 +27,7 @@ function AdminRouter() {
       <Route path="/submit" component={SubmitRequest} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/deadlines" component={Deadlines} />
+      <Route path="/studio-brief" component={StudioBriefPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -36,6 +38,7 @@ function DeptRouter() {
     <Switch>
       <Route path="/" component={DepartmentHome} />
       <Route path="/submit" component={SubmitRequest} />
+      <Route path="/studio-brief" component={StudioBriefPage} />
       <Route component={NotFound} />
     </Switch>
   );

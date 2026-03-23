@@ -15,7 +15,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 
 ### Department Users
 - Select department on landing page (stored in localStorage)
-- Simple sidebar: "My Submissions" + "New Request"
+- Simple sidebar: "My Submissions" + "New Request" + "Brief Studio"
 - Home page shows their own submissions organized by status (sent back, pending approval, approved)
 - Deadline countdown banners showing when submission windows close
 - Submit form with department auto-filled and locked, auto-detects if outside deadline window
@@ -23,7 +23,7 @@ A planning application for Anthony Nolan's Marketing Services team, replacing Ex
 
 ### Marketing Services Team (Admin)
 - Click "Marketing Team" button on landing page (prominent button, not small link)
-- Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Deadlines
+- Full sidebar: Dashboard, Approvals, All Submissions, Calendar, Deadlines, Brief Studio
 - Dashboard with stats across all departments (total, confirmed, tentative, pending approval, by function)
 - Approvals: Queue for reviewing, approving, denying, or sending back late submissions with feedback notes
 - Calendar: Weekly Gantt-style timeline grouped by department with expandable rows, weekly columns grouped under month headers (w/c dates), dept/function/status filters, FY quarter quick-navigation (Q1-Q4), capacity tracking summary rows per function
