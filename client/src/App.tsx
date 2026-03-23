@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -27,7 +27,6 @@ function AdminRouter() {
       <Route path="/submit" component={SubmitRequest} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/deadlines" component={Deadlines} />
-      <Route path="/studio-brief" component={StudioBriefPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -38,13 +37,12 @@ function DeptRouter() {
     <Switch>
       <Route path="/" component={DepartmentHome} />
       <Route path="/submit" component={SubmitRequest} />
-      <Route path="/studio-brief" component={StudioBriefPage} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-function AuthenticatedApp() {
+function PlanningHub() {
   const { selectedDeptId, isAdmin } = useDepartment();
 
   if (!selectedDeptId && !isAdmin) {
@@ -74,12 +72,21 @@ function AuthenticatedApp() {
   );
 }
 
+function AppRoutes() {
+  return (
+    <Switch>
+      <Route path="/studio-brief" component={StudioBriefPage} />
+      <Route component={PlanningHub} />
+    </Switch>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <DepartmentProvider>
-          <AuthenticatedApp />
+          <AppRoutes />
         </DepartmentProvider>
         <Toaster />
       </TooltipProvider>

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import { useDepartment } from "@/lib/department-context";
 import { useLocation } from "wouter";
-import { Shield } from "lucide-react";
+import { Shield, Palette } from "lucide-react";
 import type { Department } from "@shared/schema";
 import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
@@ -73,8 +73,8 @@ export default function DepartmentSelect() {
           </Button>
         </div>
 
-        <div className="mt-8 pt-6 border-t">
-          <p className="text-xs text-muted-foreground mb-3">Marketing team access</p>
+        <div className="mt-6 pt-6 border-t space-y-3">
+          <p className="text-xs text-muted-foreground mb-1">Other access</p>
           <Button
             variant="outline"
             className="w-full"
@@ -83,6 +83,15 @@ export default function DepartmentSelect() {
           >
             <Shield className="h-4 w-4 mr-2" />
             Marketing Team
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => navigate("/studio-brief")}
+            data-testid="button-brief-studio"
+          >
+            <Palette className="h-4 w-4 mr-2" />
+            Brief Studio
           </Button>
         </div>
       </div>

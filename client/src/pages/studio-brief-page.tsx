@@ -20,9 +20,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Palette, Send, ChevronDown, CheckCircle2 } from "lucide-react";
+import { Palette, Send, ChevronDown, CheckCircle2, ArrowLeft } from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
+import { useLocation } from "wouter";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { Department } from "@shared/schema";
+import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
 const TEAMS_OPTIONS = [
   "Copy", "Design", "Web", "Email", "Social Media",
@@ -122,6 +125,7 @@ function getInitialState() {
 export default function StudioBriefPage() {
   const { toast } = useToast();
   const { selectedDeptId, isAdmin } = useDepartment();
+  const [, navigate] = useLocation();
   const [submitted, setSubmitted] = useState(false);
   const [adminDeptId, setAdminDeptId] = useState("");
 
@@ -260,21 +264,50 @@ export default function StudioBriefPage() {
   const showWeb = form.teamsNeeded.includes("Web");
   const showEmail = form.teamsNeeded.includes("Email");
 
+  const standaloneHeader = (
+    <header className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-background sticky top-0 z-50">
+      <div className="flex items-center gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("/")}
+          data-testid="button-back-home"
+          className="gap-1.5"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
+        <div className="h-5 w-px bg-border" />
+        <div className="flex items-center gap-2">
+          <img src={anthonyNolanLogo} alt="Anthony Nolan" className="h-6 w-6 rounded object-cover" />
+          <span className="text-sm font-semibold font-heading">Brief Studio</span>
+        </div>
+      </div>
+      <ThemeToggle />
+    </header>
+  );
+
   if (submitted) {
     return (
-      <div className="p-6 max-w-2xl mx-auto flex flex-col items-center justify-center min-h-[50vh] text-center gap-4">
-        <CheckCircle2 className="h-16 w-16 text-primary" data-testid="icon-success" />
-        <h1 className="text-2xl font-semibold font-heading">Brief sent!</h1>
-        <p className="text-muted-foreground">Your studio brief has been sent to the Studio Planner. The team will be in touch.</p>
-        <Button onClick={handleReset} data-testid="button-submit-another">
-          Submit another brief
-        </Button>
+      <div className="flex flex-col h-screen">
+        {standaloneHeader}
+        <div className="flex-1 flex flex-col items-center justify-center text-center gap-4 p-6">
+          <CheckCircle2 className="h-16 w-16 text-primary" data-testid="icon-success" />
+          <h1 className="text-2xl font-semibold font-heading">Brief sent!</h1>
+          <p className="text-muted-foreground">Your studio brief has been sent to the Studio Planner. The team will be in touch.</p>
+          <Button onClick={handleReset} data-testid="button-submit-another">
+            Submit another brief
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div className="flex flex-col h-screen">
+      {standaloneHeader}
+      <div className="flex-1 overflow-auto">
+      <div className="p-6 max-w-2xl mx-auto">
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-1">
           <Palette className="h-5 w-5 text-primary" />
@@ -636,6 +669,8 @@ export default function StudioBriefPage() {
             {sendBriefMutation.isPending ? "Sending..." : "Send to Studio"}
           </Button>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );
