@@ -1,54 +1,60 @@
 import { useLocation } from "wouter";
-import { Palette, CalendarDays } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-2xl">
-        <div className="flex flex-col items-center mb-10">
-          <img src={anthonyNolanLogo} alt="Anthony Nolan" className="h-16 w-16 rounded-md object-cover mb-5" />
-          <h1 className="text-3xl font-semibold font-heading text-foreground" data-testid="text-home-title">
-            Marketing Services
-          </h1>
-          <p className="text-muted-foreground mt-2 text-sm">Choose where you'd like to go</p>
-        </div>
+    <div className="min-h-screen flex flex-col">
+      <div className="flex items-center gap-3 px-8 py-5 border-b bg-background">
+        <img src={anthonyNolanLogo} alt="Anthony Nolan" className="h-8 w-8 rounded object-cover" />
+        <span className="font-semibold font-heading text-sm">Marketing Services</span>
+      </div>
 
-        <div className="grid grid-cols-2 gap-5">
-          <button
-            onClick={() => navigate("/planning")}
-            data-testid="card-marketing-planning"
-            className="group flex flex-col items-center justify-center gap-5 p-10 border-2 border-border bg-card hover:border-primary hover:bg-accent transition-all duration-150 text-center cursor-pointer"
-          >
-            <div className="flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors duration-150">
-              <CalendarDays className="h-8 w-8 text-primary" />
+      <div className="flex-1 flex flex-col sm:flex-row">
+        <button
+          onClick={() => navigate("/planning")}
+          data-testid="card-marketing-planning"
+          className="group relative flex-1 flex flex-col justify-end p-10 bg-[#184918] hover:bg-[#1e5a1e] transition-colors duration-200 text-left overflow-hidden"
+        >
+          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
+          <div className="relative">
+            <p className="text-white/50 text-xs font-medium uppercase tracking-widest mb-3">01</p>
+            <h2 className="text-white text-3xl font-bold font-heading leading-tight mb-3" data-testid="text-planning-label">
+              Marketing<br />Planning
+            </h2>
+            <p className="text-white/60 text-sm mb-6 max-w-xs">
+              Submit and manage activity requests across the planning cycle.
+            </p>
+            <div className="flex items-center gap-2 text-white/80 text-sm font-medium group-hover:gap-3 transition-all duration-200">
+              Get started
+              <ArrowRight className="h-4 w-4" />
             </div>
-            <div>
-              <p className="text-lg font-semibold font-heading text-foreground" data-testid="text-planning-label">
-                Marketing Planning
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">Submit and manage activity requests</p>
-            </div>
-          </button>
+          </div>
+        </button>
 
-          <button
-            onClick={() => navigate("/studio-brief")}
-            data-testid="card-brief-studio"
-            className="group flex flex-col items-center justify-center gap-5 p-10 border-2 border-border bg-card hover:border-primary hover:bg-accent transition-all duration-150 text-center cursor-pointer"
-          >
-            <div className="flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors duration-150">
-              <Palette className="h-8 w-8 text-primary" />
+        <div className="w-px bg-border hidden sm:block" />
+
+        <button
+          onClick={() => navigate("/studio-brief")}
+          data-testid="card-brief-studio"
+          className="group relative flex-1 flex flex-col justify-end p-10 bg-background hover:bg-accent transition-colors duration-200 text-left overflow-hidden"
+        >
+          <div className="relative">
+            <p className="text-muted-foreground text-xs font-medium uppercase tracking-widest mb-3">02</p>
+            <h2 className="text-foreground text-3xl font-bold font-heading leading-tight mb-3" data-testid="text-brief-studio-label">
+              Brief<br />Studio
+            </h2>
+            <p className="text-muted-foreground text-sm mb-6 max-w-xs">
+              Submit a creative brief directly to the Studio team.
+            </p>
+            <div className="flex items-center gap-2 text-foreground/70 text-sm font-medium group-hover:gap-3 transition-all duration-200">
+              Open brief form
+              <ArrowRight className="h-4 w-4" />
             </div>
-            <div>
-              <p className="text-lg font-semibold font-heading text-foreground" data-testid="text-brief-studio-label">
-                Brief Studio
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">Submit a creative brief to the Studio team</p>
-            </div>
-          </button>
-        </div>
+          </div>
+        </button>
       </div>
     </div>
   );
