@@ -1,4 +1,4 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -17,6 +17,7 @@ import Calendar from "@/pages/calendar";
 import Approvals from "@/pages/approvals";
 import Deadlines from "@/pages/deadlines";
 import StudioBriefPage from "@/pages/studio-brief-page";
+import HomePage from "@/pages/home-page";
 
 function AdminRouter() {
   return (
@@ -73,10 +74,16 @@ function PlanningHub() {
 }
 
 function AppRoutes() {
+  const { selectedDeptId, isAdmin } = useDepartment();
+
   return (
     <Switch>
       <Route path="/studio-brief" component={StudioBriefPage} />
-      <Route component={PlanningHub} />
+      <Route path="/planning" component={PlanningHub} />
+      {!selectedDeptId && !isAdmin
+        ? <Route component={HomePage} />
+        : <Route component={PlanningHub} />
+      }
     </Switch>
   );
 }
