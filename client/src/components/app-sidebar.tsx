@@ -26,13 +26,11 @@ const adminNavItems = [
   { title: "All Submissions", url: "/submissions", icon: FileText },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },
   { title: "Deadlines", url: "/deadlines", icon: Clock },
-  { title: "Brief Studio", url: "/studio-brief", icon: Palette },
 ];
 
 const deptNavItems = [
   { title: "My Submissions", url: "/", icon: FileText },
   { title: "New Request", url: "/submit", icon: Plus },
-  { title: "Brief Studio", url: "/studio-brief", icon: Palette },
 ];
 
 export function AppSidebar() {
@@ -126,6 +124,28 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator />
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Creative</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location === "/studio-brief"}
+                  tooltip="Brief Studio"
+                >
+                  <Link href="/studio-brief" data-testid="link-nav-brief-studio">
+                    <Palette />
+                    <span>Brief Studio</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
