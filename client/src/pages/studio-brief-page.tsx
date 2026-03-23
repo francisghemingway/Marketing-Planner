@@ -242,6 +242,8 @@ export default function StudioBriefPage() {
     },
     onSuccess: () => {
       toast({ title: "Brief sent!", description: "Your brief has been sent to the Studio Planner." });
+      setForm(getInitialState());
+      setSections({ basic: true, project: true, creative: true, website: false, email: false, other: false });
       setSubmitted(true);
     },
     onError: (err: Error) => {
@@ -618,10 +620,15 @@ export default function StudioBriefPage() {
           </div>
         </div>
 
+        {isAdmin && !adminDeptId && (
+          <p className="text-sm text-muted-foreground text-right pr-1" data-testid="text-admin-dept-required">
+            Select a department above before sending.
+          </p>
+        )}
         <div className="flex justify-end pt-2 pb-6">
           <Button
             onClick={() => sendBriefMutation.mutate()}
-            disabled={sendBriefMutation.isPending || (!departmentName && !isAdmin)}
+            disabled={sendBriefMutation.isPending || !departmentName}
             data-testid="button-send-brief"
             size="lg"
           >
