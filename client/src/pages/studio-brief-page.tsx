@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -16,11 +15,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Palette, Send, ChevronDown, CheckCircle2, ArrowLeft } from "lucide-react";
+  Palette, Send, CheckCircle2, ArrowLeft, User, FolderOpen,
+  Paintbrush, Globe, Mail, StickyNote, Settings2, ChevronRight,
+} from "lucide-react";
 import { useDepartment } from "@/lib/department-context";
 import { useLocation } from "wouter";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -40,41 +37,97 @@ const ASSETS_OPTIONS = [
   "Video and/or editing", "Don't know / please advise",
 ];
 
-function SectionHeader({ title, open, onToggle }: { title: string; open: boolean; onToggle: () => void }) {
-  return (
-    <CollapsibleTrigger asChild onClick={onToggle}>
-      <button
-        type="button"
-        className="flex items-center justify-between w-full py-2 px-3 bg-muted/60 hover:bg-muted text-sm font-semibold text-left"
-        data-testid={`section-${title.toLowerCase().replace(/\s+/g, "-")}`}
-      >
-        {title}
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-    </CollapsibleTrigger>
-  );
-}
-
-function MultiCheckbox({ options, selected, onChange, testIdPrefix }: {
+function PillSelect({ options, selected, onChange, testIdPrefix, cols = 3 }: {
   options: string[];
   selected: string[];
   onChange: (vals: string[]) => void;
   testIdPrefix: string;
+  cols?: number;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {options.map((opt) => (
-        <label key={opt} className="flex items-center gap-2 text-sm cursor-pointer">
-          <Checkbox
-            checked={selected.includes(opt)}
-            onCheckedChange={(checked) => {
-              onChange(checked ? [...selected, opt] : selected.filter((v) => v !== opt));
-            }}
+    <div className={`flex flex-wrap gap-2`}>
+      {options.map((opt) => {
+        const active = selected.includes(opt);
+        return (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => onChange(active ? selected.filter((v) => v !== opt) : [...selected, opt])}
             data-testid={`${testIdPrefix}-${opt.toLowerCase().replace(/[\s/]+/g, "-")}`}
-          />
-          {opt}
-        </label>
+            className={`px-3 py-1.5 text-sm border-2 transition-all duration-100 font-medium select-none
+              ${active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-foreground hover:border-primary/50"
+              }`}
+          >
+            {opt}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ButtonGroup({ options, value, onChange, testIdPrefix }: {
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+  testIdPrefix: string;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(value === opt.value ? "" : opt.value)}
+          data-testid={`${testIdPrefix}-${opt.value}`}
+          className={`px-4 py-2 text-sm border-2 transition-all duration-100 font-medium
+            ${value === opt.value
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-foreground hover:border-primary/50"
+            }`}
+        >
+          {opt.label}
+        </button>
       ))}
+    </div>
+  );
+}
+
+function FieldHint({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-muted-foreground mt-1">{children}</p>;
+}
+
+function SectionCard({ number, icon: Icon, title, color, children }: {
+  number: number;
+  icon: React.ElementType;
+  title: string;
+  color: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="border border-border bg-card overflow-hidden" id={`section-${number}`}>
+      <div className={`flex items-center gap-3 px-5 py-4 border-b border-border ${color}`}>
+        <div className="flex items-center justify-center h-8 w-8 rounded-full bg-white/20 text-white font-bold text-sm flex-shrink-0">
+          {number}
+        </div>
+        <Icon className="h-5 w-5 text-white flex-shrink-0" />
+        <h2 className="font-semibold font-heading text-white text-base">{title}</h2>
+      </div>
+      <div className="p-5 space-y-5">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-sm font-medium">{label}</Label>
+      {children}
+      {hint && <FieldHint>{hint}</FieldHint>}
     </div>
   );
 }
@@ -138,24 +191,16 @@ export default function StudioBriefPage() {
   const departmentName = currentDept?.name ?? "";
   const divisionName = currentDept?.division ?? "";
 
-  const [sections, setSections] = useState({
-    basic: true, project: true, creative: true, website: false, email: false, other: false,
-  });
-  const toggle = (key: keyof typeof sections) => setSections((s) => ({ ...s, [key]: !s[key] }));
-
   const [form, setForm] = useState(getInitialState());
   const set = <K extends keyof typeof form>(key: K, val: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: val }));
 
   const handleTeamsChange = (vals: string[]) => {
     set("teamsNeeded", vals);
-    if (vals.includes("Web") && !form.teamsNeeded.includes("Web")) {
-      setSections((s) => ({ ...s, website: true }));
-    }
-    if (vals.includes("Email") && !form.teamsNeeded.includes("Email")) {
-      setSections((s) => ({ ...s, email: true }));
-    }
   };
+
+  const showWeb = form.teamsNeeded.includes("Web");
+  const showEmail = form.teamsNeeded.includes("Email");
 
   const compileBrief = (): string => {
     const lines: string[] = [];
@@ -247,7 +292,6 @@ export default function StudioBriefPage() {
     onSuccess: () => {
       toast({ title: "Brief sent!", description: "Your brief has been sent to the Studio Planner." });
       setForm(getInitialState());
-      setSections({ basic: true, project: true, creative: true, website: false, email: false, other: false });
       setSubmitted(true);
     },
     onError: (err: Error) => {
@@ -257,12 +301,8 @@ export default function StudioBriefPage() {
 
   const handleReset = () => {
     setForm(getInitialState());
-    setSections({ basic: true, project: true, creative: true, website: false, email: false, other: false });
     setSubmitted(false);
   };
-
-  const showWeb = form.teamsNeeded.includes("Web");
-  const showEmail = form.teamsNeeded.includes("Email");
 
   const standaloneHeader = (
     <header className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-background sticky top-0 z-50">
@@ -291,13 +331,22 @@ export default function StudioBriefPage() {
     return (
       <div className="flex flex-col h-screen">
         {standaloneHeader}
-        <div className="flex-1 flex flex-col items-center justify-center text-center gap-4 p-6">
-          <CheckCircle2 className="h-16 w-16 text-primary" data-testid="icon-success" />
-          <h1 className="text-2xl font-semibold font-heading">Brief sent!</h1>
-          <p className="text-muted-foreground">Your studio brief has been sent to the Studio Planner. The team will be in touch.</p>
-          <Button onClick={handleReset} data-testid="button-submit-another">
-            Submit another brief
-          </Button>
+        <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 p-6">
+          <div className="flex items-center justify-center h-24 w-24 rounded-full bg-primary/10">
+            <CheckCircle2 className="h-12 w-12 text-primary" data-testid="icon-success" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-semibold font-heading">Brief sent!</h1>
+            <p className="text-muted-foreground mt-2 max-w-sm">Your studio brief has been sent to the Studio Planner. The team will review it and be in touch.</p>
+          </div>
+          <div className="flex gap-3">
+            <Button onClick={handleReset} data-testid="button-submit-another">
+              Submit another brief
+            </Button>
+            <Button variant="outline" onClick={() => navigate("/")} data-testid="button-go-home">
+              Back to home
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -306,25 +355,24 @@ export default function StudioBriefPage() {
   return (
     <div className="flex flex-col h-screen">
       {standaloneHeader}
-      <div className="flex-1 overflow-auto">
-      <div className="p-6 max-w-2xl mx-auto">
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-1">
-          <Palette className="h-5 w-5 text-primary" />
-          <h1 className="text-2xl font-semibold font-heading" data-testid="text-page-title">Brief Studio</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Submit a creative brief directly to the Studio team. Fill in as much detail as you can.
-        </p>
-      </div>
+      <div className="flex-1 overflow-auto bg-background">
+        <div className="max-w-3xl mx-auto px-6 py-8">
 
-      {isAdmin && (
-        <Card className="mb-6">
-          <CardContent className="p-4">
-            <div className="space-y-1">
-              <Label>Submitting on behalf of</Label>
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-2">
+              <Palette className="h-6 w-6 text-primary" />
+              <h1 className="text-2xl font-bold font-heading" data-testid="text-page-title">Studio Brief</h1>
+            </div>
+            <p className="text-muted-foreground">
+              Tell us about your project. The more detail you give us, the faster we can get started.
+            </p>
+          </div>
+
+          {isAdmin && (
+            <div className="mb-6 p-4 border-2 border-primary/30 bg-primary/5">
+              <Label className="text-sm font-semibold mb-2 block">Submitting on behalf of</Label>
               <Select value={adminDeptId} onValueChange={setAdminDeptId}>
-                <SelectTrigger data-testid="select-admin-dept">
+                <SelectTrigger data-testid="select-admin-dept" className="max-w-xs">
                   <SelectValue placeholder="Select department..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -334,343 +382,320 @@ export default function StudioBriefPage() {
                 </SelectContent>
               </Select>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
 
-      <div className="space-y-3">
+          <div className="space-y-4">
 
-        <Collapsible open={sections.basic}>
-          <SectionHeader title="Basic Information" open={sections.basic} onToggle={() => toggle("basic")} />
-          <CollapsibleContent className="space-y-3 pt-3 px-1">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Project / Activity Lead</Label>
-                <Input value={form.activityLead} onChange={(e) => set("activityLead", e.target.value)} placeholder="Your name" data-testid="input-activity-lead" />
+            <SectionCard number={1} icon={User} title="The basics" color="bg-[#184918]">
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Your name">
+                  <Input value={form.activityLead} onChange={(e) => set("activityLead", e.target.value)} placeholder="Who's leading this?" data-testid="input-activity-lead" />
+                </Field>
+                <Field label="Project / activity name">
+                  <Input value={form.projectName} onChange={(e) => set("projectName", e.target.value)} placeholder="e.g. Annual Report 2026" data-testid="input-project-name" />
+                </Field>
               </div>
-              <div className="space-y-1">
-                <Label>Team</Label>
-                <Input value={departmentName} disabled className="bg-muted" data-testid="input-team" />
-              </div>
-              <div className="space-y-1">
-                <Label>Division</Label>
-                <Input value={divisionName} disabled className="bg-muted" data-testid="input-division" />
-              </div>
-              <div className="space-y-1">
-                <Label>Project / Activity Name</Label>
-                <Input value={form.projectName} onChange={(e) => set("projectName", e.target.value)} placeholder="e.g. Annual Report 2026" data-testid="input-project-name" />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Is it mapped in the schedule?</Label>
-                <Select value={form.isMapped} onValueChange={(v) => set("isMapped", v)}>
-                  <SelectTrigger data-testid="select-is-mapped"><SelectValue placeholder="Select..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yes">Yes</SelectItem>
-                    <SelectItem value="yes-moved">Yes, but timescale may move</SelectItem>
-                    <SelectItem value="no">No</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Team">
+                  <Input value={departmentName} disabled className="bg-muted" data-testid="input-team" />
+                </Field>
+                <Field label="Division">
+                  <Input value={divisionName} disabled className="bg-muted" data-testid="input-division" />
+                </Field>
               </div>
+
+              <Field label="Is this mapped in the schedule?">
+                <ButtonGroup
+                  options={[
+                    { value: "yes", label: "Yes" },
+                    { value: "yes-moved", label: "Yes, but may move" },
+                    { value: "no", label: "Not yet" },
+                  ]}
+                  value={form.isMapped}
+                  onChange={(v) => set("isMapped", v)}
+                  testIdPrefix="btn-mapped"
+                />
+              </Field>
+
               {form.isMapped === "no" && (
-                <div className="space-y-1">
-                  <Label>If no, why not?</Label>
-                  <Select value={form.notMappedReason} onValueChange={(v) => set("notMappedReason", v)}>
-                    <SelectTrigger data-testid="select-not-mapped-reason"><SelectValue placeholder="Select reason..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="reactive">Reactive opportunity</SelectItem>
-                      <SelectItem value="new-opportunity">New opportunity</SelectItem>
-                      <SelectItem value="planned-not-submitted">Planned but not submitted</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Field label="Why isn't it mapped?">
+                  <ButtonGroup
+                    options={[
+                      { value: "reactive", label: "Reactive opportunity" },
+                      { value: "new-opportunity", label: "New opportunity" },
+                      { value: "planned-not-submitted", label: "Planned but not submitted" },
+                      { value: "other", label: "Other" },
+                    ]}
+                    value={form.notMappedReason}
+                    onChange={(v) => set("notMappedReason", v)}
+                    testIdPrefix="btn-not-mapped"
+                  />
+                </Field>
               )}
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Is this...</Label>
-                <Select value={form.workTypeDetail} onValueChange={(v) => set("workTypeDetail", v)}>
-                  <SelectTrigger data-testid="select-work-type-detail"><SelectValue placeholder="Select..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bau">BAU work</SelectItem>
-                    <SelectItem value="redo">Redo / update of existing work</SelectItem>
-                    <SelectItem value="rebrand">Needs redoing in new brand</SelectItem>
-                    <SelectItem value="new">New project / piece of work</SelectItem>
-                  </SelectContent>
-                </Select>
+              <Field label="What type of work is this?">
+                <ButtonGroup
+                  options={[
+                    { value: "bau", label: "BAU" },
+                    { value: "redo", label: "Redo / update" },
+                    { value: "rebrand", label: "New brand" },
+                    { value: "new", label: "New work" },
+                  ]}
+                  value={form.workTypeDetail}
+                  onChange={(v) => set("workTypeDetail", v)}
+                  testIdPrefix="btn-work-type"
+                />
+              </Field>
+
+              <Field label="Has this been done before?" hint="Paste a link to previous assets if you have them">
+                <Input value={form.doneBefore} onChange={(e) => set("doneBefore", e.target.value)} placeholder="No, or paste a link..." data-testid="input-done-before" />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Creative delivery date" hint="Can be approximate e.g. Q1, June 2026">
+                  <Input value={form.creativeDeliveryDate} onChange={(e) => set("creativeDeliveryDate", e.target.value)} placeholder="e.g. June 2026" data-testid="input-creative-delivery" />
+                </Field>
+                <Field label="Part 2 delivery (if staggered)">
+                  <Input value={form.creativeDeliveryDate2} onChange={(e) => set("creativeDeliveryDate2", e.target.value)} placeholder="e.g. Q2 for extra assets" data-testid="input-creative-delivery-2" />
+                </Field>
               </div>
-              <div className="space-y-1">
-                <Label>Done before? (link to previous assets)</Label>
-                <Input value={form.doneBefore} onChange={(e) => set("doneBefore", e.target.value)} placeholder="No, or paste link..." data-testid="input-done-before" />
+
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Launch / go live date">
+                  <Input value={form.launchDate} onChange={(e) => set("launchDate", e.target.value)} placeholder="e.g. September 2026" data-testid="input-launch-date" />
+                </Field>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Creative delivery date</Label>
-                <Input value={form.creativeDeliveryDate} onChange={(e) => set("creativeDeliveryDate", e.target.value)} placeholder="e.g. Q1, June 2026..." data-testid="input-creative-delivery" />
-              </div>
-              <div className="space-y-1">
-                <Label>Delivery date (part 2, if staggered)</Label>
-                <Input value={form.creativeDeliveryDate2} onChange={(e) => set("creativeDeliveryDate2", e.target.value)} placeholder="e.g. Q2 for additional assets..." data-testid="input-creative-delivery-2" />
-              </div>
-            </div>
+              <Field label="Any dependencies?" hint="e.g. External events, partner timelines, annual leave">
+                <Textarea value={form.dependencies} onChange={(e) => set("dependencies", e.target.value)} placeholder="Anything we need to know about that could affect timing..." rows={2} className="resize-none" data-testid="input-dependencies" />
+              </Field>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>Launch / go live date</Label>
-                <Input value={form.launchDate} onChange={(e) => set("launchDate", e.target.value)} placeholder="e.g. September 2026..." data-testid="input-launch-date" />
-              </div>
-              <div className="space-y-1">
-                <Label>Do you know what you want?</Label>
-                <Select value={form.knowWhatYouWant} onValueChange={(v) => set("knowWhatYouWant", v)}>
-                  <SelectTrigger data-testid="select-know-what-you-want"><SelectValue placeholder="Select..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="know">I know what I want</SelectItem>
-                    <SelectItem value="idea">I have an idea but would like advice</SelectItem>
-                    <SelectItem value="advise">I don't know – please advise</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+              <Field label="How clear is your vision for this?">
+                <ButtonGroup
+                  options={[
+                    { value: "know", label: "I know exactly what I want" },
+                    { value: "idea", label: "I have an idea, would like advice" },
+                    { value: "advise", label: "Please advise!" },
+                  ]}
+                  value={form.knowWhatYouWant}
+                  onChange={(v) => set("knowWhatYouWant", v)}
+                  testIdPrefix="btn-know-what"
+                />
+              </Field>
 
-            <div className="space-y-1">
-              <Label>Dependencies</Label>
-              <Textarea value={form.dependencies} onChange={(e) => set("dependencies", e.target.value)} placeholder="External event dates, internal dates, annual leave, partner feedback timings..." rows={2} className="resize-none" data-testid="input-dependencies" />
-            </div>
+              <Field label="Which teams do you need?" hint="Select all that apply — this will unlock extra sections below">
+                <PillSelect options={TEAMS_OPTIONS} selected={form.teamsNeeded} onChange={handleTeamsChange} testIdPrefix="pill-team" />
+              </Field>
+            </SectionCard>
 
-            <div className="space-y-1">
-              <Label>Teams needed</Label>
-              <MultiCheckbox options={TEAMS_OPTIONS} selected={form.teamsNeeded} onChange={handleTeamsChange} testIdPrefix="check-team" />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+            <SectionCard number={2} icon={FolderOpen} title="About the project" color="bg-[#1a5c1a]">
+              <Field label="What is it?" hint="Give us the context — what's the project, why does it exist?">
+                <Textarea value={form.whatIsIt} onChange={(e) => set("whatIsIt", e.target.value)} placeholder="Describe the project, the need, the context..." rows={3} className="resize-none" data-testid="input-what-is-it" />
+              </Field>
+              <Field label="What does success look like?" hint="ROI, CPA, sign-ups, awareness — whatever your measure is">
+                <Textarea value={form.projectedOutcome} onChange={(e) => set("projectedOutcome", e.target.value)} placeholder="Expected results, targets, key metrics..." rows={2} className="resize-none" data-testid="input-projected-outcome" />
+              </Field>
+              <Field label="Who's the audience?">
+                <Textarea value={form.audiences} onChange={(e) => set("audiences", e.target.value)} placeholder="Describe who you're trying to reach and what motivates them..." rows={2} className="resize-none" data-testid="input-audiences" />
+              </Field>
+              <Field label="Any insight to support the work?" hint="Data, research, feedback from previous campaigns">
+                <Textarea value={form.insight} onChange={(e) => set("insight", e.target.value)} placeholder="What do we know that should shape the creative?" rows={2} className="resize-none" data-testid="input-insight" />
+              </Field>
+              <Field label="Strategic aims" hint="Which of the three strategic aims does this sit under?">
+                <Textarea value={form.strategicAims} onChange={(e) => set("strategicAims", e.target.value)} placeholder="Reference the relevant strategic aim(s)..." rows={2} className="resize-none" data-testid="input-strategic-aims" />
+              </Field>
+              <Field label="Relevant documents or links">
+                <Textarea value={form.relevantLinks} onChange={(e) => set("relevantLinks", e.target.value)} placeholder="Briefing docs, SharePoint links, research..." rows={2} className="resize-none" data-testid="input-relevant-links" />
+              </Field>
+              <Field label="Stakeholders / RACI">
+                <Textarea value={form.stakeholders} onChange={(e) => set("stakeholders", e.target.value)} placeholder="Who needs to sign off? Is there a RACI?" rows={2} className="resize-none" data-testid="input-stakeholders" />
+              </Field>
+            </SectionCard>
 
-        <Collapsible open={sections.project}>
-          <SectionHeader title="Project Information" open={sections.project} onToggle={() => toggle("project")} />
-          <CollapsibleContent className="space-y-3 pt-3 px-1">
-            <div className="space-y-1">
-              <Label>What is it? (brief description)</Label>
-              <Textarea value={form.whatIsIt} onChange={(e) => set("whatIsIt", e.target.value)} placeholder="Describe the project, the need, context..." rows={3} className="resize-none" data-testid="input-what-is-it" />
-            </div>
-            <div className="space-y-1">
-              <Label>Projected outcome (ROI, CPA, objectives)</Label>
-              <Textarea value={form.projectedOutcome} onChange={(e) => set("projectedOutcome", e.target.value)} placeholder="Expected results, targets..." rows={2} className="resize-none" data-testid="input-projected-outcome" />
-            </div>
-            <div className="space-y-1">
-              <Label>Audience(s)</Label>
-              <Textarea value={form.audiences} onChange={(e) => set("audiences", e.target.value)} placeholder="Who are you trying to reach?" rows={2} className="resize-none" data-testid="input-audiences" />
-            </div>
-            <div className="space-y-1">
-              <Label>Insight to support the work</Label>
-              <Textarea value={form.insight} onChange={(e) => set("insight", e.target.value)} placeholder="Data, results, feedback from previous similar work..." rows={2} className="resize-none" data-testid="input-insight" />
-            </div>
-            <div className="space-y-1">
-              <Label>Strategic aims alignment</Label>
-              <Textarea value={form.strategicAims} onChange={(e) => set("strategicAims", e.target.value)} placeholder="Does this sit under one of the three strategic aims?" rows={2} className="resize-none" data-testid="input-strategic-aims" />
-            </div>
-            <div className="space-y-1">
-              <Label>Links to relevant documents</Label>
-              <Textarea value={form.relevantLinks} onChange={(e) => set("relevantLinks", e.target.value)} placeholder="Briefing documents, SharePoint links..." rows={2} className="resize-none" data-testid="input-relevant-links" />
-            </div>
-            <div className="space-y-1">
-              <Label>Stakeholders / RACI</Label>
-              <Textarea value={form.stakeholders} onChange={(e) => set("stakeholders", e.target.value)} placeholder="Who are the stakeholders? Is there a RACI?" rows={2} className="resize-none" data-testid="input-stakeholders" />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+            <SectionCard number={3} icon={Paintbrush} title="Creative" color="bg-[#1e6e1e]">
+              <Field label="Do you need a full creative concept?" hint="Creative concepts are reserved for large or priority projects">
+                <ButtonGroup
+                  options={[
+                    { value: "yes", label: "Yes please" },
+                    { value: "no", label: "No, just assets" },
+                    { value: "unsure", label: "Not sure" },
+                  ]}
+                  value={form.needCreativeConcept}
+                  onChange={(v) => set("needCreativeConcept", v)}
+                  testIdPrefix="btn-creative-concept"
+                />
+              </Field>
+              <Field label="What assets do you need?" hint="Select everything you think you'll need">
+                <PillSelect options={ASSETS_OPTIONS} selected={form.assetsNeeded} onChange={(v) => set("assetsNeeded", v)} testIdPrefix="pill-asset" />
+              </Field>
+              <Field label="If multiple emails — how many and what kind?">
+                <Input value={form.emailQuantityDetail} onChange={(e) => set("emailQuantityDetail", e.target.value)} placeholder="e.g. 3 emails for welcome journey..." data-testid="input-email-quantity" />
+              </Field>
+              <Field label="Do you have existing or draft copy?">
+                <Textarea value={form.existingCopy} onChange={(e) => set("existingCopy", e.target.value)} placeholder="Paste copy here or link to a doc..." rows={2} className="resize-none" data-testid="input-existing-copy" />
+              </Field>
+              <Field label="Any specific images in mind?">
+                <Textarea value={form.specificImages} onChange={(e) => set("specificImages", e.target.value)} placeholder="Describe the imagery, or link to references..." rows={2} className="resize-none" data-testid="input-specific-images" />
+              </Field>
+              <Field label="Key CTAs and messaging">
+                <Textarea value={form.ctasMessaging} onChange={(e) => set("ctasMessaging", e.target.value)} placeholder="What do you want people to do or feel?" rows={2} className="resize-none" data-testid="input-ctas" />
+              </Field>
+              <Field label="Anything outside brand guidelines or mindsets?">
+                <Textarea value={form.outsideBrand} onChange={(e) => set("outsideBrand", e.target.value)} placeholder="Flag anything that might need special consideration..." rows={2} className="resize-none" data-testid="input-outside-brand" />
+              </Field>
+            </SectionCard>
 
-        <Collapsible open={sections.creative}>
-          <SectionHeader title="Creative" open={sections.creative} onToggle={() => toggle("creative")} />
-          <CollapsibleContent className="space-y-3 pt-3 px-1">
-            <div className="space-y-1">
-              <Label>Do you need a full creative concept?</Label>
-              <Textarea value={form.needCreativeConcept} onChange={(e) => set("needCreativeConcept", e.target.value)} placeholder="Creative concepts are only for large or priority projects..." rows={2} className="resize-none" data-testid="input-creative-concept" />
-            </div>
-            <div className="space-y-1">
-              <Label>Proposed assets needed</Label>
-              <MultiCheckbox options={ASSETS_OPTIONS} selected={form.assetsNeeded} onChange={(v) => set("assetsNeeded", v)} testIdPrefix="check-asset" />
-            </div>
-            <div className="space-y-1">
-              <Label>If multiple emails, list quantity and detail</Label>
-              <Input value={form.emailQuantityDetail} onChange={(e) => set("emailQuantityDetail", e.target.value)} placeholder="e.g. 3 emails for welcome journey..." data-testid="input-email-quantity" />
-            </div>
-            <div className="space-y-1">
-              <Label>Existing or draft copy?</Label>
-              <Textarea value={form.existingCopy} onChange={(e) => set("existingCopy", e.target.value)} placeholder="If yes, provide in a word doc. If no, who should we speak to?" rows={2} className="resize-none" data-testid="input-existing-copy" />
-            </div>
-            <div className="space-y-1">
-              <Label>Specific images to be used?</Label>
-              <Textarea value={form.specificImages} onChange={(e) => set("specificImages", e.target.value)} placeholder="Do they have full consent? Need a photoshoot?" rows={2} className="resize-none" data-testid="input-specific-images" />
-            </div>
-            <div className="space-y-1">
-              <Label>CTAs / specific messaging</Label>
-              <Textarea value={form.ctasMessaging} onChange={(e) => set("ctasMessaging", e.target.value)} placeholder="What are the calls to action?" rows={2} className="resize-none" data-testid="input-ctas" />
-            </div>
-            <div className="space-y-1">
-              <Label>Does this need to sit outside the brand?</Label>
-              <Textarea value={form.outsideBrand} onChange={(e) => set("outsideBrand", e.target.value)} placeholder="If so, what is the insight to support this?" rows={2} className="resize-none" data-testid="input-outside-brand" />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+            {showWeb && (
+              <SectionCard number={4} icon={Globe} title="Website" color="bg-[#246b6b]">
+                <Field label="Are you making edits yourself or do you need the web team?">
+                  <ButtonGroup
+                    options={[
+                      { value: "self", label: "I'm trained — doing it myself" },
+                      { value: "support", label: "I need web team support" },
+                    ]}
+                    value={form.webEdits}
+                    onChange={(v) => set("webEdits", v)}
+                    testIdPrefix="btn-web-edits"
+                  />
+                </Field>
+                <Field label="What type of web request is this?">
+                  <ButtonGroup
+                    options={[
+                      { value: "update", label: "Webpage update" },
+                      { value: "new", label: "New page / section" },
+                      { value: "structural", label: "Structural change" },
+                      { value: "other", label: "Something else" },
+                    ]}
+                    value={form.webRequestType}
+                    onChange={(v) => set("webRequestType", v)}
+                    testIdPrefix="btn-web-type"
+                  />
+                </Field>
+              </SectionCard>
+            )}
 
-        {showWeb && (
-          <Collapsible open={sections.website}>
-            <SectionHeader title="Website" open={sections.website} onToggle={() => toggle("website")} />
-            <CollapsibleContent className="space-y-3 pt-3 px-1">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>Making edits yourself or need support?</Label>
-                  <Select value={form.webEdits} onValueChange={(v) => set("webEdits", v)}>
-                    <SelectTrigger data-testid="select-web-edits"><SelectValue placeholder="Select..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="self">Making edits myself (trained)</SelectItem>
-                      <SelectItem value="support">Need web team support</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Type of request</Label>
-                  <Select value={form.webRequestType} onValueChange={(v) => set("webRequestType", v)}>
-                    <SelectTrigger data-testid="select-web-request-type"><SelectValue placeholder="Select..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="update">Webpage update</SelectItem>
-                      <SelectItem value="new">New webpage / section</SelectItem>
-                      <SelectItem value="structural">Structural change</SelectItem>
-                      <SelectItem value="other">Something else</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-
-        {showEmail && (
-          <Collapsible open={sections.email}>
-            <SectionHeader title="Email" open={sections.email} onToggle={() => toggle("email")} />
-            <CollapsibleContent className="space-y-3 pt-3 px-1">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>Email type</Label>
-                  <Select value={form.emailType} onValueChange={(v) => set("emailType", v)}>
-                    <SelectTrigger data-testid="select-email-type"><SelectValue placeholder="Select..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="one-off-basic">One-off email (basic)</SelectItem>
-                      <SelectItem value="one-off-dynamic">One-off email (dynamic content)</SelectItem>
-                      <SelectItem value="journey">Email journey / automation</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+            {showEmail && (
+              <SectionCard number={showWeb ? 5 : 4} icon={Mail} title="Email" color="bg-[#4a3a6e]">
+                <Field label="What type of email is this?">
+                  <ButtonGroup
+                    options={[
+                      { value: "one-off-basic", label: "One-off (basic)" },
+                      { value: "one-off-dynamic", label: "One-off (dynamic content)" },
+                      { value: "journey", label: "Journey / automation" },
+                    ]}
+                    value={form.emailType}
+                    onChange={(v) => set("emailType", v)}
+                    testIdPrefix="btn-email-type"
+                  />
+                </Field>
                 {form.emailType === "journey" && (
-                  <div className="space-y-1">
-                    <Label>Number of emails & duration</Label>
-                    <Input value={form.emailJourneyDetail} onChange={(e) => set("emailJourneyDetail", e.target.value)} placeholder="e.g. 3 emails over 1 month..." data-testid="input-email-journey-detail" />
-                  </div>
+                  <Field label="Tell us about the journey">
+                    <Textarea value={form.emailJourneyDetail} onChange={(e) => set("emailJourneyDetail", e.target.value)} placeholder="How many emails, what triggers them, what's the flow?" rows={2} className="resize-none" data-testid="input-journey-detail" />
+                  </Field>
                 )}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>Template selection</Label>
-                  <Select value={form.emailTemplate} onValueChange={(v) => set("emailTemplate", v)}>
-                    <SelectTrigger data-testid="select-email-template"><SelectValue placeholder="Select..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="standard">Standard template</SelectItem>
-                      <SelectItem value="newsletter">Newsletter template</SelectItem>
-                      <SelectItem value="unknown">Unknown / share an idea</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Specify template (if known)</Label>
-                  <Input value={form.emailTemplateSpecify} onChange={(e) => set("emailTemplateSpecify", e.target.value)} placeholder="Template name or reference..." data-testid="input-email-template-specify" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label>A/B testing required?</Label>
-                  <Select value={form.abTesting} onValueChange={(v) => set("abTesting", v)}>
-                    <SelectTrigger data-testid="select-ab-testing"><SelectValue placeholder="Select..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="yes">Yes</SelectItem>
-                      <SelectItem value="no">No</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Field label="Which template?">
+                  <ButtonGroup
+                    options={[
+                      { value: "standard", label: "Standard" },
+                      { value: "newsletter", label: "Newsletter" },
+                      { value: "unknown", label: "I'm not sure" },
+                    ]}
+                    value={form.emailTemplate}
+                    onChange={(v) => set("emailTemplate", v)}
+                    testIdPrefix="btn-email-template"
+                  />
+                </Field>
+                {form.emailTemplate && form.emailTemplate !== "unknown" && (
+                  <Field label="Specify the template">
+                    <Input value={form.emailTemplateSpecify} onChange={(e) => set("emailTemplateSpecify", e.target.value)} placeholder="Template name or reference..." data-testid="input-template-specify" />
+                  </Field>
+                )}
+                <Field label="A/B testing?">
+                  <ButtonGroup
+                    options={[
+                      { value: "yes", label: "Yes" },
+                      { value: "no", label: "No" },
+                    ]}
+                    value={form.abTesting}
+                    onChange={(v) => set("abTesting", v)}
+                    testIdPrefix="btn-ab-testing"
+                  />
+                </Field>
                 {form.abTesting === "yes" && (
-                  <div className="space-y-1">
-                    <Label>Elements to test</Label>
-                    <Input value={form.abElements} onChange={(e) => set("abElements", e.target.value)} placeholder="Subject lines, CTAs, images, headlines..." data-testid="input-ab-elements" />
-                  </div>
+                  <Field label="What elements do you want to test?">
+                    <Input value={form.abElements} onChange={(e) => set("abElements", e.target.value)} placeholder="e.g. Subject line, CTA, imagery..." data-testid="input-ab-elements" />
+                  </Field>
                 )}
-              </div>
-              <div className="space-y-1">
-                <Label>Audience / segments for targeted messaging</Label>
-                <Textarea value={form.emailAudience} onChange={(e) => set("emailAudience", e.target.value)} placeholder="Identify specific audience and email segments..." rows={2} className="resize-none" data-testid="input-email-audience" />
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
+                <Field label="Audience / segments">
+                  <Textarea value={form.emailAudience} onChange={(e) => set("emailAudience", e.target.value)} placeholder="Who's receiving this and which segments?" rows={2} className="resize-none" data-testid="input-email-audience" />
+                </Field>
+              </SectionCard>
+            )}
 
-        <Collapsible open={sections.other}>
-          <SectionHeader title="Any Other Information" open={sections.other} onToggle={() => toggle("other")} />
-          <CollapsibleContent className="space-y-3 pt-3 px-1">
-            <Textarea value={form.otherInfo} onChange={(e) => set("otherInfo", e.target.value)} placeholder="Any other information we may need to know..." rows={3} className="resize-none" data-testid="input-other-info" />
-          </CollapsibleContent>
-        </Collapsible>
+            <SectionCard number={showWeb && showEmail ? 6 : showWeb || showEmail ? 5 : 4} icon={StickyNote} title="Anything else?" color="bg-[#4a4a4a]">
+              <Field label="Any other information?" hint="Anything we haven't covered that would help us">
+                <Textarea value={form.otherInfo} onChange={(e) => set("otherInfo", e.target.value)} placeholder="Constraints, sensitivities, key stakeholder preferences, inspiration..." rows={4} className="resize-none" data-testid="input-other-info" />
+              </Field>
+            </SectionCard>
 
-        <div className="border-t pt-4 space-y-3">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Studio Planner Settings</p>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label>Priority</Label>
-              <Select value={form.priority} onValueChange={(v) => set("priority", v)}>
-                <SelectTrigger data-testid="select-priority"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="border border-border bg-card p-5">
+              <div className="flex items-center gap-2 mb-4">
+                <Settings2 className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Studio Settings</span>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Priority">
+                  <ButtonGroup
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Medium" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                    value={form.priority}
+                    onChange={(v) => set("priority", v || "medium")}
+                    testIdPrefix="btn-priority"
+                  />
+                </Field>
+                <Field label="Estimated size (T-shirt sizing)">
+                  <ButtonGroup
+                    options={[
+                      { value: "XS", label: "XS" },
+                      { value: "S", label: "S" },
+                      { value: "M", label: "M" },
+                      { value: "L", label: "L" },
+                      { value: "XL", label: "XL" },
+                    ]}
+                    value={form.tshirtSize}
+                    onChange={(v) => set("tshirtSize", v)}
+                    testIdPrefix="btn-tshirt"
+                  />
+                </Field>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label>T-Shirt Size</Label>
-              <Select value={form.tshirtSize} onValueChange={(v) => set("tshirtSize", v)}>
-                <SelectTrigger data-testid="select-tshirt-size"><SelectValue placeholder="Estimate..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="S">S - Small</SelectItem>
-                  <SelectItem value="M">M - Medium</SelectItem>
-                  <SelectItem value="L">L - Large</SelectItem>
-                  <SelectItem value="XL">XL - Extra Large</SelectItem>
-                </SelectContent>
-              </Select>
+
+            {isAdmin && !adminDeptId && (
+              <p className="text-sm text-muted-foreground text-right" data-testid="text-admin-dept-required">
+                Select a department above before sending.
+              </p>
+            )}
+
+            <div className="flex justify-end pb-8">
+              <Button
+                onClick={() => sendBriefMutation.mutate()}
+                disabled={sendBriefMutation.isPending || !departmentName}
+                data-testid="button-send-brief"
+                size="lg"
+                className="gap-2 px-8"
+              >
+                <Send className="h-4 w-4" />
+                {sendBriefMutation.isPending ? "Sending..." : "Send to Studio"}
+              </Button>
             </div>
+
           </div>
         </div>
-
-        {isAdmin && !adminDeptId && (
-          <p className="text-sm text-muted-foreground text-right pr-1" data-testid="text-admin-dept-required">
-            Select a department above before sending.
-          </p>
-        )}
-        <div className="flex justify-end pt-2 pb-6">
-          <Button
-            onClick={() => sendBriefMutation.mutate()}
-            disabled={sendBriefMutation.isPending || !departmentName}
-            data-testid="button-send-brief"
-            size="lg"
-          >
-            <Send className="h-4 w-4 mr-2" />
-            {sendBriefMutation.isPending ? "Sending..." : "Send to Studio"}
-          </Button>
-        </div>
-      </div>
-      </div>
       </div>
     </div>
   );
