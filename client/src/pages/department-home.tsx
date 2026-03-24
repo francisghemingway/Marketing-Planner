@@ -27,27 +27,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Plus, FileText, Palette, Mail, Globe, Trash2, Calendar,
-  Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil,
-  Ban, Layers, ArrowRight, RefreshCw,
+  Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil, Ban,
 } from "lucide-react";
 import { StudioBriefDialog } from "@/components/studio-brief-dialog";
 import { Link } from "wouter";
 import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department, PlanningDeadline } from "@shared/schema";
-
-interface StudioProject {
-  id: string;
-  name: string;
-  description: string | null;
-  brief: string | null;
-  status: string;
-  priority: string;
-  tshirtSize: string | null;
-  copyRequired: boolean;
-  clientName: string | null;
-  color: string | null;
-  dueDate: string | null;
-}
 
 function getNextDeadline(deadlines: PlanningDeadline[]): PlanningDeadline | null {
   const now = new Date();
@@ -63,24 +48,6 @@ function getDaysUntil(date: Date): number {
   const target = new Date(date);
   target.setHours(0, 0, 0, 0);
   return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-const STUDIO_STATUS_CONFIG: Record<string, { label: string; color: string; dot: string }> = {
-  "not-started": { label: "Not started", color: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
-  "planning":    { label: "Planning",     color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400", dot: "bg-blue-500" },
-  "in-progress": { label: "In progress",  color: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400", dot: "bg-amber-500" },
-  "review":      { label: "In review",    color: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400", dot: "bg-purple-500" },
-  "completed":   { label: "Completed",    color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400", dot: "bg-green-500" },
-};
-
-function StudioStatusBadge({ status }: { status: string }) {
-  const cfg = STUDIO_STATUS_CONFIG[status] ?? { label: status, color: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" };
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium ${cfg.color}`}>
-      <span className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${cfg.dot}`} />
-      {cfg.label}
-    </span>
-  );
 }
 
 function functionIcon(fn: string) {
@@ -114,18 +81,6 @@ export default function DepartmentHome() {
 
   const currentDept = departments?.find((d) => d.id === selectedDeptId);
 
-  const { data: studioBriefs, isLoading: studioLoading, refetch: refetchStudio } = useQuery<StudioProject[]>({
-    queryKey: ["/api/studio-briefs", currentDept?.name],
-    queryFn: async () => {
-      if (!currentDept?.name) return [];
-      const res = await fetch(`/api/studio-briefs?clientName=${encodeURIComponent(currentDept.name)}`);
-      if (!res.ok) throw new Error("Failed to fetch studio briefs");
-      return res.json();
-    },
-    enabled: !!currentDept?.name,
-    staleTime: 30_000,
-  });
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await apiRequest("DELETE", `/api/submissions/${id}`);
@@ -158,9 +113,6 @@ export default function DepartmentHome() {
   const daysUntilDeadline = nextDeadline ? getDaysUntil(new Date(nextDeadline.deadlineDate)) : null;
 
   const displayName = currentUser?.name ? getFirstName(currentUser.name) : currentDept?.name ?? "there";
-
-  const activeStudio = studioBriefs?.filter((p) => p.status !== "completed") ?? [];
-  const completedStudio = studioBriefs?.filter((p) => p.status === "completed") ?? [];
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
@@ -237,105 +189,6 @@ export default function DepartmentHome() {
             <p className="text-xs text-muted-foreground mt-1">Awaiting approval</p>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Studio Briefs */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Palette className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Your studio briefs</h2>
-            {studioBriefs && studioBriefs.length > 0 && (
-              <span className="text-xs text-muted-foreground">({studioBriefs.length} total)</span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => refetchStudio()}
-            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-            data-testid="button-refresh-studio"
-          >
-            <RefreshCw className="h-3 w-3" />
-            Refresh
-          </button>
-        </div>
-
-        {studioLoading ? (
-          <div className="space-y-2">
-            {[1, 2].map((i) => (
-              <Card key={i}>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="h-4 w-1/2" />
-                    <Skeleton className="h-5 w-20 ml-auto" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : !studioBriefs || studioBriefs.length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center">
-              <Layers className="h-8 w-8 mx-auto mb-3 text-muted-foreground opacity-30" />
-              <p className="text-sm text-muted-foreground">No studio briefs yet</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Briefs you send to the Studio will appear here with their current status.
-              </p>
-              <Link href="/studio-brief">
-                <Button variant="outline" size="sm" className="mt-4 gap-1.5" data-testid="button-send-studio-brief">
-                  <Palette className="h-3 w-3" />
-                  Send a brief
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {activeStudio.map((project) => (
-              <Card key={project.id} className="border-border" data-testid={`card-studio-brief-${project.id}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate" data-testid={`text-studio-name-${project.id}`}>{project.name}</p>
-                      {project.description && (
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{project.description}</p>
-                      )}
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <StudioStatusBadge status={project.status} />
-                        {project.priority && project.priority !== "medium" && (
-                          <span className="text-xs text-muted-foreground capitalize">{project.priority} priority</span>
-                        )}
-                        {project.tshirtSize && (
-                          <span className="text-xs border border-border px-1.5 py-0.5 text-muted-foreground">{project.tshirtSize}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-            {completedStudio.length > 0 && (
-              <details className="group">
-                <summary className="text-xs text-muted-foreground cursor-pointer select-none flex items-center gap-1 py-1 hover:text-foreground transition-colors list-none">
-                  <ArrowRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-                  {completedStudio.length} completed brief{completedStudio.length !== 1 ? "s" : ""}
-                </summary>
-                <div className="space-y-2 mt-2">
-                  {completedStudio.map((project) => (
-                    <Card key={project.id} className="opacity-60" data-testid={`card-studio-complete-${project.id}`}>
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-sm font-medium truncate">{project.name}</p>
-                          <StudioStatusBadge status={project.status} />
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Sent back / needs action */}

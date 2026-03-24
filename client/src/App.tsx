@@ -19,6 +19,7 @@ import Deadlines from "@/pages/deadlines";
 import StudioBriefPage from "@/pages/studio-brief-page";
 import HomePage from "@/pages/home-page";
 import LoginPage from "@/pages/login-page";
+import MyBriefs from "@/pages/my-briefs";
 import type { Department } from "@shared/schema";
 import { useEffect } from "react";
 
@@ -63,6 +64,7 @@ function DeptRouter() {
     <Switch>
       <Route path="/" component={DepartmentHome} />
       <Route path="/submit" component={SubmitRequest} />
+      <Route path="/briefs" component={MyBriefs} />
       <Route component={NotFound} />
     </Switch>
   );
