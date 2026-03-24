@@ -1,35 +1,58 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
 import { useDepartment, type SimulatedUser } from "@/lib/department-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { AlertTriangle, LogIn, Eye, EyeOff, ChevronRight } from "lucide-react";
 import anthonyNolanLogo from "@assets/image_1773821307380.png";
-import type { Department } from "@shared/schema";
 
 const TEST_ACCOUNTS: (SimulatedUser & { password: string; role: string })[] = [
   {
     name: "Alex Thompson",
     email: "alex.thompson@anthonynolan.org",
     password: "marketing123",
-    role: "Marketing team member",
+    role: "Marketing",
     isAdmin: false,
     deptName: "Marketing",
+  },
+  {
+    name: "Sam Clarke",
+    email: "sam.clarke@anthonynolan.org",
+    password: "fundraising123",
+    role: "Fundraising",
+    isAdmin: false,
+    deptName: "Fundraising",
+  },
+  {
+    name: "Jordan Lee",
+    email: "jordan.lee@anthonynolan.org",
+    password: "brand123",
+    role: "Brand",
+    isAdmin: false,
+    deptName: "Brand",
+  },
+  {
+    name: "Priya Patel",
+    email: "priya.patel@anthonynolan.org",
+    password: "patientservices123",
+    role: "Patient Services",
+    isAdmin: false,
+    deptName: "Patient Services",
+  },
+  {
+    name: "Chris Mbeki",
+    email: "chris.mbeki@anthonynolan.org",
+    password: "people123",
+    role: "People Team",
+    isAdmin: false,
+    deptName: "People Team",
   },
   {
     name: "Marketing Services Admin",
     email: "ms.admin@anthonynolan.org",
     password: "admin123",
-    role: "Marketing Services team (full access)",
+    role: "Marketing Services (full access)",
     isAdmin: true,
     deptName: null,
   },
@@ -43,11 +66,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isPending, setIsPending] = useState(false);
-  const [selectedDeptId, setSelectedDeptId] = useState("");
-
-  const { data: departments } = useQuery<Department[]>({
-    queryKey: ["/api/departments"],
-  });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,19 +89,8 @@ export default function LoginPage() {
     navigate("/");
   };
 
-  const loginAsDept = () => {
-    if (!selectedDeptId || !departments) return;
-    const dept = departments.find((d) => d.id === selectedDeptId);
-    if (!dept) return;
-    const user: SimulatedUser = {
-      name: `${dept.name} User`,
-      email: `${dept.name.toLowerCase().replace(/[\s&]+/g, ".")}@anthonynolan.org`,
-      isAdmin: false,
-      deptName: dept.name,
-    };
-    login(user);
-    navigate("/");
-  };
+  const deptAccounts = TEST_ACCOUNTS.filter((a) => !a.isAdmin);
+  const adminAccounts = TEST_ACCOUNTS.filter((a) => a.isAdmin);
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -143,11 +150,9 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-
             {error && (
               <p className="text-sm text-destructive" data-testid="text-login-error">{error}</p>
             )}
-
             <Button type="submit" className="w-full gap-2" disabled={isPending} data-testid="button-login">
               <LogIn className="h-4 w-4" />
               {isPending ? "Signing in..." : "Sign in"}
@@ -156,11 +161,14 @@ export default function LoginPage() {
 
           <div className="border border-border bg-card">
             <div className="px-4 py-3 border-b border-border bg-muted/40">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quick test access</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Test accounts — click to sign in instantly</p>
             </div>
 
+            <div className="px-4 py-2 border-b border-border">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium py-1">Department users</p>
+            </div>
             <div className="divide-y divide-border">
-              {TEST_ACCOUNTS.map((account) => (
+              {deptAccounts.map((account) => (
                 <button
                   key={account.email}
                   type="button"
@@ -168,54 +176,54 @@ export default function LoginPage() {
                   data-testid={`button-quick-login-${account.email.split("@")[0].replace(/\./g, "-")}`}
                   className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors group"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{account.name}</p>
-                      <p className="text-xs text-muted-foreground truncate">{account.email}</p>
-                      <div className="flex items-center gap-3 mt-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium">{account.name}</p>
+                        <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 font-medium">{account.role}</span>
+                      </div>
+                      <div className="flex items-center gap-3 mt-0.5">
+                        <span className="text-xs text-muted-foreground">{account.email}</span>
                         <span className="text-xs text-muted-foreground">
-                          Password: <code className="bg-muted px-1 py-0.5 text-foreground">{account.password}</code>
+                          pw: <code className="bg-muted px-1 text-foreground">{account.password}</code>
                         </span>
                       </div>
-                      <p className="text-xs text-primary mt-0.5">{account.role}</p>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-1 group-hover:text-foreground transition-colors" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 group-hover:text-foreground transition-colors" />
                   </div>
                 </button>
               ))}
             </div>
 
-            <div className="px-4 py-4 border-t border-border bg-muted/20">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-                Or sign in as any department
-              </p>
-              <div className="flex gap-2">
-                <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
-                  <SelectTrigger data-testid="select-dept-login" className="flex-1 bg-background text-sm">
-                    <SelectValue placeholder="Select a department..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {departments?.map((d) => (
-                      <SelectItem key={d.id} value={d.id} data-testid={`option-dept-${d.name.toLowerCase().replace(/\s+/g, "-")}`}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
+            <div className="px-4 py-2 border-t border-border bg-muted/20">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium py-1">Admin</p>
+            </div>
+            <div className="divide-y divide-border">
+              {adminAccounts.map((account) => (
+                <button
+                  key={account.email}
                   type="button"
-                  variant="outline"
-                  onClick={loginAsDept}
-                  disabled={!selectedDeptId}
-                  data-testid="button-login-as-dept"
-                  className="flex-shrink-0"
+                  onClick={() => quickLogin(account)}
+                  data-testid={`button-quick-login-${account.email.split("@")[0].replace(/\./g, "-")}`}
+                  className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors group"
                 >
-                  Go
-                </Button>
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-2">
-                Signs you in as a generic user for that department — no password needed.
-              </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium">{account.name}</p>
+                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 font-medium">Full access</span>
+                      </div>
+                      <div className="flex items-center gap-3 mt-0.5">
+                        <span className="text-xs text-muted-foreground">{account.email}</span>
+                        <span className="text-xs text-muted-foreground">
+                          pw: <code className="bg-muted px-1 text-foreground">{account.password}</code>
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 group-hover:text-foreground transition-colors" />
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
 

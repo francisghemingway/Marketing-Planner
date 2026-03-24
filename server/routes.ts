@@ -146,6 +146,26 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.get("/api/studio-briefs", async (req, res) => {
+    const { clientName } = req.query;
+    try {
+      const response = await fetch("https://studio-planner-anthony.replit.app/api/projects");
+      if (!response.ok) {
+        return res.status(response.status).json({ message: "Failed to fetch from Studio Planner" });
+      }
+      const projects = await response.json();
+      if (clientName && typeof clientName === "string") {
+        const filtered = projects.filter(
+          (p: any) => p.clientName?.toLowerCase() === clientName.toLowerCase()
+        );
+        return res.json(filtered);
+      }
+      res.json(projects);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Failed to fetch studio briefs" });
+    }
+  });
+
   app.post("/api/studio-brief", async (req, res) => {
     const { name, description, brief, status, priority, tshirtSize, copyRequired, clientName } = req.body || {};
     if (!name || typeof name !== "string") {
