@@ -119,7 +119,7 @@ function AppRoutes() {
         <Route path="/studio-brief" component={StudioBriefPage} />
         <Route path="/planning" component={PlanningHub} />
         {currentUser
-          ? <Route component={HomePage} />
+          ? <Route component={PlanningHub} />
           : <Route component={LoginPage} />
         }
       </Switch>
