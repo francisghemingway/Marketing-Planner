@@ -1,6 +1,6 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -18,6 +18,31 @@ import Approvals from "@/pages/approvals";
 import Deadlines from "@/pages/deadlines";
 import StudioBriefPage from "@/pages/studio-brief-page";
 import HomePage from "@/pages/home-page";
+import LoginPage from "@/pages/login-page";
+import type { Department } from "@shared/schema";
+import { useEffect } from "react";
+
+function AuthSync() {
+  const { currentUser, selectedDeptId, selectDepartment } = useDepartment();
+  const { data: departments } = useQuery<Department[]>({ queryKey: ["/api/departments"] });
+
+  useEffect(() => {
+    if (
+      currentUser &&
+      !currentUser.isAdmin &&
+      currentUser.deptName &&
+      !selectedDeptId &&
+      departments
+    ) {
+      const match = departments.find(
+        (d) => d.name.toLowerCase() === currentUser.deptName!.toLowerCase()
+      );
+      if (match) selectDepartment(match.id);
+    }
+  }, [currentUser, departments, selectedDeptId, selectDepartment]);
+
+  return null;
+}
 
 function AdminRouter() {
   return (
@@ -74,17 +99,31 @@ function PlanningHub() {
 }
 
 function AppRoutes() {
-  const { selectedDeptId, isAdmin } = useDepartment();
+  const { currentUser } = useDepartment();
+  const [location, navigate] = useLocation();
+
+  const publicPaths = ["/login", "/studio-brief"];
+  const isPublic = publicPaths.some((p) => location.startsWith(p));
+
+  useEffect(() => {
+    if (!currentUser && !isPublic) {
+      navigate("/login");
+    }
+  }, [currentUser, isPublic, navigate]);
 
   return (
-    <Switch>
-      <Route path="/studio-brief" component={StudioBriefPage} />
-      <Route path="/planning" component={PlanningHub} />
-      {!selectedDeptId && !isAdmin
-        ? <Route component={HomePage} />
-        : <Route component={PlanningHub} />
-      }
-    </Switch>
+    <>
+      <AuthSync />
+      <Switch>
+        <Route path="/login" component={LoginPage} />
+        <Route path="/studio-brief" component={StudioBriefPage} />
+        <Route path="/planning" component={PlanningHub} />
+        {currentUser
+          ? <Route component={HomePage} />
+          : <Route component={LoginPage} />
+        }
+      </Switch>
+    </>
   );
 }
 

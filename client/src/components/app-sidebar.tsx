@@ -35,7 +35,8 @@ const deptNavItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
-  const { selectedDeptId, isAdmin, clearDepartment, setAdminMode } = useDepartment();
+  const [, navigate] = useLocation();
+  const { selectedDeptId, isAdmin, currentUser, logout } = useDepartment();
 
   const { data: departments } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
@@ -53,9 +54,9 @@ export function AppSidebar() {
   const currentDept = departments?.find((d) => d.id === selectedDeptId);
   const navItems = isAdmin ? adminNavItems : deptNavItems;
 
-  function handleSwitchDepartment() {
-    clearDepartment();
-    setAdminMode(false);
+  function handleLogout() {
+    logout();
+    navigate("/login");
   }
 
   return (
@@ -72,6 +73,12 @@ export function AppSidebar() {
       <SidebarSeparator />
 
       <div className="px-4 py-3">
+        {currentUser && (
+          <div className="mb-2">
+            <p className="text-xs font-medium text-sidebar-foreground truncate" data-testid="text-user-name">{currentUser.name}</p>
+            <p className="text-[10px] text-sidebar-foreground/50 truncate">{currentUser.email}</p>
+          </div>
+        )}
         {isAdmin ? (
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-sidebar-primary flex-shrink-0" />
@@ -93,11 +100,11 @@ export function AppSidebar() {
           variant="ghost"
           size="sm"
           className="w-full mt-2 text-xs text-sidebar-foreground/60 justify-start"
-          onClick={handleSwitchDepartment}
-          data-testid="button-switch-dept"
+          onClick={handleLogout}
+          data-testid="button-sign-out"
         >
           <LogOut className="h-3 w-3 mr-1" />
-          Switch
+          Sign out
         </Button>
       </div>
 
