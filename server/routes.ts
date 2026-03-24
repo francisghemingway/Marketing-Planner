@@ -147,7 +147,7 @@ export async function registerRoutes(
   });
 
   app.post("/api/studio-brief", async (req, res) => {
-    const { name, description, brief, status, priority, tshirtSize, copyRequired, startDate, dueDate, clientName } = req.body || {};
+    const { name, description, brief, status, priority, tshirtSize, copyRequired, clientName } = req.body || {};
     if (!name || typeof name !== "string") {
       return res.status(400).json({ message: "Project name is required" });
     }
@@ -159,8 +159,8 @@ export async function registerRoutes(
       priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium",
       tshirtSize: tshirtSize || null,
       copyRequired: !!copyRequired,
-      startDate: startDate || null,
-      dueDate: dueDate || null,
+      startDate: null,
+      dueDate: null,
       clientName: clientName || null,
     };
     try {
