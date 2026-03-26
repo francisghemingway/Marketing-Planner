@@ -1,6 +1,6 @@
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, FileText, Plus, CalendarDays, Building2, Shield, LogOut, CheckSquare, Clock } from "lucide-react";
+import { LayoutDashboard, FileText, Plus, CalendarDays, Building2, Shield, LogOut, CheckSquare, Clock, House } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -135,6 +135,20 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Back to home">
+                  <Link href="/home" data-testid="link-nav-home">
+                    <House />
+                    <span>Home</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
         <div className="text-xs text-sidebar-foreground/40">
