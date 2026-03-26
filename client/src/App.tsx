@@ -64,7 +64,6 @@ function DeptRouter() {
     <Switch>
       <Route path="/" component={DepartmentHome} />
       <Route path="/submit" component={SubmitRequest} />
-      <Route path="/briefs" component={MyBriefs} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -119,6 +118,8 @@ function AppRoutes() {
       <Switch>
         <Route path="/login" component={LoginPage} />
         <Route path="/studio-brief" component={StudioBriefPage} />
+        {currentUser && <Route path="/home" component={HomePage} />}
+        {currentUser && <Route path="/briefs" component={MyBriefs} />}
         <Route path="/planning" component={PlanningHub} />
         {currentUser
           ? <Route component={PlanningHub} />
