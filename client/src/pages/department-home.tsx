@@ -23,7 +23,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   Plus, FileText, Palette, Mail, Globe, Trash2, Calendar,
@@ -65,6 +64,7 @@ export default function DepartmentHome() {
   const { selectedDeptId, currentUser } = useDepartment();
   const [, navigate] = useLocation();
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
+  const [submissionToDelete, setSubmissionToDelete] = useState<Submission | null>(null);
   const { toast } = useToast();
 
   const { data: allSubmissions, isLoading: subsLoading } = useQuery<Submission[]>({
@@ -89,6 +89,7 @@ export default function DepartmentHome() {
       queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
       toast({ title: "Deleted", description: "Submission has been removed." });
       setSelectedSubmission(null);
+      setSubmissionToDelete(null);
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -113,6 +114,23 @@ export default function DepartmentHome() {
   const daysUntilDeadline = nextDeadline ? getDaysUntil(new Date(nextDeadline.deadlineDate)) : null;
 
   const displayName = currentUser?.name ? getFirstName(currentUser.name) : currentDept?.name ?? "there";
+
+  function DeleteButton({ sub, stopPropagation = false }: { sub: Submission; stopPropagation?: boolean }) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8 p-0 flex-shrink-0"
+        onClick={(e) => {
+          if (stopPropagation) e.stopPropagation();
+          setSubmissionToDelete(sub);
+        }}
+        data-testid={`button-delete-${sub.id}`}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    );
+  }
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
@@ -221,15 +239,18 @@ export default function DepartmentHome() {
                       </div>
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(`/submit?edit=${sub.id}`)}
-                    data-testid={`button-edit-sent-back-${sub.id}`}
-                  >
-                    <Pencil className="h-3 w-3 mr-1" />
-                    Edit
-                  </Button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate(`/submit?edit=${sub.id}`)}
+                      data-testid={`button-edit-sent-back-${sub.id}`}
+                    >
+                      <Pencil className="h-3 w-3 mr-1" />
+                      Edit
+                    </Button>
+                    <DeleteButton sub={sub} />
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -263,6 +284,7 @@ export default function DepartmentHome() {
                       </div>
                     </div>
                   </div>
+                  <DeleteButton sub={sub} />
                 </div>
               </CardContent>
             </Card>
@@ -293,6 +315,7 @@ export default function DepartmentHome() {
                       </div>
                     </div>
                   </div>
+                  <DeleteButton sub={sub} />
                 </div>
               </CardContent>
             </Card>
@@ -365,13 +388,16 @@ export default function DepartmentHome() {
                         </Badge>
                       </div>
                     </div>
-                    <div className="flex gap-1 flex-shrink-0">
-                      {sub.functionsRequired.map((fn) => (
-                        <Badge key={fn} variant="outline" className="text-xs gap-1">
-                          {functionIcon(fn)}
-                          {fn}
-                        </Badge>
-                      ))}
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex gap-1">
+                        {sub.functionsRequired.map((fn) => (
+                          <Badge key={fn} variant="outline" className="text-xs gap-1">
+                            {functionIcon(fn)}
+                            {fn}
+                          </Badge>
+                        ))}
+                      </div>
+                      <DeleteButton sub={sub} stopPropagation />
                     </div>
                   </div>
                 </CardContent>
@@ -381,6 +407,7 @@ export default function DepartmentHome() {
         )}
       </div>
 
+      {/* Detail dialog for approved submissions */}
       <Dialog open={!!selectedSubmission} onOpenChange={(open) => !open && setSelectedSubmission(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {selectedSubmission && (
@@ -454,37 +481,43 @@ export default function DepartmentHome() {
                     <Copy className="h-4 w-4 mr-1" />
                     Duplicate
                   </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" size="sm" data-testid="button-delete-submission">
-                        <Trash2 className="h-4 w-4 mr-1" />
-                        Delete
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete this request?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This will permanently remove this planning request. This action cannot be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Keep it</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => deleteMutation.mutate(selectedSubmission.id)}
-                          data-testid="button-confirm-delete"
-                        >
-                          Yes, delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => { setSubmissionToDelete(selectedSubmission); setSelectedSubmission(null); }}
+                    data-testid="button-delete-submission"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Delete
+                  </Button>
                 </div>
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Shared delete confirmation dialog */}
+      <AlertDialog open={!!submissionToDelete} onOpenChange={(open) => !open && setSubmissionToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">{submissionToDelete?.activity}</span> will be permanently removed. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => submissionToDelete && deleteMutation.mutate(submissionToDelete.id)}
+              data-testid="button-confirm-delete"
+            >
+              Yes, delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
