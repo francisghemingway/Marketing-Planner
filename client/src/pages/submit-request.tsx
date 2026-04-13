@@ -383,7 +383,7 @@ export default function SubmitRequest() {
                   name="activity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Describe your project</FormLabel>
+                      <FormLabel>Describe your project <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
                         <Textarea
                           placeholder="e.g. Annual recruitment campaign - need creative assets, email templates, and a landing page"
@@ -403,7 +403,7 @@ export default function SubmitRequest() {
                   name="deliveryDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>When do you need it?</FormLabel>
+                      <FormLabel>When do you need it? <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. July 2026, Q2, or a specific date" {...field} data-testid="input-delivery-date" />
                       </FormControl>
@@ -529,7 +529,7 @@ export default function SubmitRequest() {
                   name="submittedBy"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Your name</FormLabel>
+                      <FormLabel>Your name <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
                         <Input placeholder="So we know who to contact" {...field} data-testid="input-submitted-by" />
                       </FormControl>
@@ -546,7 +546,7 @@ export default function SubmitRequest() {
               <Card>
                 <CardContent className="p-6 space-y-5">
                   <div>
-                    <h2 className="text-lg font-semibold font-heading">Which teams do you need?</h2>
+                    <h2 className="text-lg font-semibold font-heading">Which teams do you need? <span className="text-destructive text-base font-normal">*</span></h2>
                     <p className="text-sm text-muted-foreground mt-1">Pick all that apply.</p>
                   </div>
 
@@ -678,7 +678,7 @@ export default function SubmitRequest() {
                       name="workType"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Type</FormLabel>
+                          <FormLabel>Type <span className="text-destructive">*</span></FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger data-testid="select-work-type">
@@ -701,7 +701,7 @@ export default function SubmitRequest() {
                       name="scope"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Scope</FormLabel>
+                          <FormLabel>Scope <span className="text-destructive">*</span></FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger data-testid="select-scope">
@@ -724,7 +724,7 @@ export default function SubmitRequest() {
                       name="status"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Certainty</FormLabel>
+                          <FormLabel>Certainty <span className="text-destructive">*</span></FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger data-testid="select-status">
