@@ -143,10 +143,10 @@ export default function SubmitRequest() {
       deliveryDate: "",
       startDate: "",
       endDate: "",
-      workType: "BAU",
+      workType: "",
       scope: "",
       functionsRequired: [],
-      status: "Confirmed",
+      status: "",
       emailDetails: "",
       webDetails: "",
       studioDetails: "",
@@ -225,10 +225,10 @@ export default function SubmitRequest() {
           deliveryDate: "",
           startDate: "",
           endDate: "",
-          workType: "BAU",
+          workType: "",
           scope: "",
           functionsRequired: [],
-          status: "Confirmed",
+          status: "",
           emailDetails: "",
           webDetails: "",
           studioDetails: "",
@@ -255,7 +255,7 @@ export default function SubmitRequest() {
 
   async function validateStep(stepIndex: number): Promise<boolean> {
     if (stepIndex === 0) {
-      const result = await form.trigger(["activity", "deliveryDate", "departmentId"]);
+      const result = await form.trigger(["activity", "deliveryDate", "departmentId", "submittedBy"]);
       return result;
     }
     if (stepIndex === 1) {
@@ -529,7 +529,7 @@ export default function SubmitRequest() {
                   name="submittedBy"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Your name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                      <FormLabel>Your name</FormLabel>
                       <FormControl>
                         <Input placeholder="So we know who to contact" {...field} data-testid="input-submitted-by" />
                       </FormControl>
@@ -682,12 +682,13 @@ export default function SubmitRequest() {
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger data-testid="select-work-type">
-                                <SelectValue />
+                                <SelectValue placeholder="Select..." />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
                               <SelectItem value="BAU">BAU</SelectItem>
                               <SelectItem value="New">New</SelectItem>
+                              <SelectItem value="Canva template">Canva template</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormMessage />
@@ -727,7 +728,7 @@ export default function SubmitRequest() {
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger data-testid="select-status">
-                                <SelectValue />
+                                <SelectValue placeholder="Select..." />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
