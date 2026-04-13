@@ -9,14 +9,6 @@ import anthonyNolanLogo from "@assets/image_1773821307380.png";
 
 const TEST_ACCOUNTS: (SimulatedUser & { password: string; role: string })[] = [
   {
-    name: "Alex Thompson",
-    email: "alex.thompson@anthonynolan.org",
-    password: "marketing123",
-    role: "Marketing",
-    isAdmin: false,
-    deptName: "Marketing",
-  },
-  {
     name: "Sam Clarke",
     email: "sam.clarke@anthonynolan.org",
     password: "fundraising123",
