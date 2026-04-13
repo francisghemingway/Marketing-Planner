@@ -16,10 +16,11 @@ import DepartmentSelect from "@/pages/department-select";
 import Calendar from "@/pages/calendar";
 import Approvals from "@/pages/approvals";
 import Deadlines from "@/pages/deadlines";
-import StudioBriefPage from "@/pages/studio-brief-page";
-import HomePage from "@/pages/home-page";
+// BRIEFING IMPORTS — disabled for this version, re-enable alongside route changes:
+// import StudioBriefPage from "@/pages/studio-brief-page";
+// import HomePage from "@/pages/home-page";
+// import MyBriefs from "@/pages/my-briefs";
 import LoginPage from "@/pages/login-page";
-import MyBriefs from "@/pages/my-briefs";
 import type { Department } from "@shared/schema";
 import { useEffect } from "react";
 
@@ -103,7 +104,7 @@ function AppRoutes() {
   const { currentUser } = useDepartment();
   const [location, navigate] = useLocation();
 
-  const publicPaths = ["/login", "/studio-brief"];
+  const publicPaths = ["/login"];
   const isPublic = publicPaths.some((p) => location.startsWith(p));
 
   useEffect(() => {
@@ -115,11 +116,13 @@ function AppRoutes() {
   return (
     <>
       <AuthSync />
-      <Switch>
-        <Route path="/login" component={LoginPage} />
+      {/* BRIEFING ROUTES — disabled for this version, re-enable by uncommenting:
         <Route path="/studio-brief" component={StudioBriefPage} />
         {currentUser && <Route path="/home" component={HomePage} />}
         {currentUser && <Route path="/briefs" component={MyBriefs} />}
+      */}
+      <Switch>
+        <Route path="/login" component={LoginPage} />
         <Route path="/planning" component={PlanningHub} />
         {currentUser
           ? <Route component={PlanningHub} />

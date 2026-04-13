@@ -80,13 +80,13 @@ export default function LoginPage() {
     setIsPending(true);
     const { password: _pw, role: _role, ...user } = match;
     login(user);
-    setTimeout(() => navigate("/home"), 300);
+    setTimeout(() => navigate("/"), 300);
   };
 
   const quickLogin = (account: typeof TEST_ACCOUNTS[0]) => {
     const { password: _pw, role: _role, ...user } = account;
     login(user);
-    navigate("/home");
+    navigate("/");
   };
 
   const deptAccounts = TEST_ACCOUNTS.filter((a) => !a.isAdmin);

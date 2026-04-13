@@ -29,7 +29,7 @@ import {
   Plus, FileText, Palette, Mail, Globe, Trash2, Calendar,
   Copy, Clock, CheckCircle2, AlertCircle, HelpCircle, Pencil, Ban,
 } from "lucide-react";
-import { StudioBriefDialog } from "@/components/studio-brief-dialog";
+// import { StudioBriefDialog } from "@/components/studio-brief-dialog"; // BRIEFING — re-enable to restore
 import { Link } from "wouter";
 import { useDepartment } from "@/lib/department-context";
 import type { Submission, Department, PlanningDeadline } from "@shared/schema";
@@ -428,13 +428,14 @@ export default function DepartmentHome() {
                 {selectedSubmission.generalNotes && <DetailField label="General Notes" value={selectedSubmission.generalNotes} long />}
 
                 <div className="flex justify-end gap-2 pt-2 flex-wrap">
+                  {/* BRIEFING — re-enable StudioBriefDialog here:
                   {selectedSubmission.functionsRequired.includes("Studio") && (
                     <StudioBriefDialog
                       submission={selectedSubmission}
                       departmentName={currentDept?.name ?? "Unknown"}
                       divisionName={currentDept?.division ?? ""}
                     />
-                  )}
+                  )} */}
                   <Button
                     variant="outline"
                     size="sm"
