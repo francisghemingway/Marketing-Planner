@@ -15,13 +15,24 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { CheckCircle2, XCircle, Ban, Calendar, Palette, Mail, Globe, Inbox, Clock } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { CheckCircle2, XCircle, Ban, Calendar, Palette, Mail, Globe, Inbox, Clock, Trash2 } from "lucide-react";
 import { format, parse } from "date-fns";
 import type { Submission, Department } from "@shared/schema";
 
 export default function Approvals() {
   const { toast } = useToast();
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
+  const [submissionToDelete, setSubmissionToDelete] = useState<Submission | null>(null);
   const [feedbackNotes, setFeedbackNotes] = useState("");
   const [actionMode, setActionMode] = useState<"none" | "send_back" | "deny">("none");
 
@@ -76,6 +87,21 @@ export default function Approvals() {
       setSelectedSubmission(null);
       setActionMode("none");
       setFeedbackNotes("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/submissions/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Deleted", description: "Submission has been removed." });
+      setSubmissionToDelete(null);
+      setSelectedSubmission(null);
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -302,7 +328,17 @@ export default function Approvals() {
                     </div>
                   </div>
                 ) : (
-                  <DialogFooter className="gap-2">
+                  <DialogFooter className="gap-2 flex-wrap sm:flex-nowrap">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 mr-auto"
+                      onClick={() => { setSubmissionToDelete(selectedSubmission); setSelectedSubmission(null); }}
+                      data-testid="button-delete"
+                    >
+                      <Trash2 className="h-4 w-4 mr-1" />
+                      Delete
+                    </Button>
                     <Button
                       variant="destructive"
                       onClick={() => setActionMode("deny")}
@@ -334,6 +370,27 @@ export default function Approvals() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!submissionToDelete} onOpenChange={(open) => !open && setSubmissionToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this submission?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">{submissionToDelete?.activity}</span> will be permanently removed. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => submissionToDelete && deleteMutation.mutate(submissionToDelete.id)}
+              data-testid="button-confirm-delete"
+            >
+              Yes, delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
