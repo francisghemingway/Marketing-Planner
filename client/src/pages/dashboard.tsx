@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,22 @@ import type { Submission, Department } from "@shared/schema";
 export default function Dashboard() {
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const { toast } = useToast();
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/submissions/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/submissions"] });
+      toast({ title: "Deleted", description: "Submission has been removed." });
+      setSelectedSubmission(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const { data: submissions, isLoading: subsLoading } = useQuery<Submission[]>({
     queryKey: ["/api/submissions"],
   });
@@ -343,6 +361,7 @@ export default function Dashboard() {
         submission={selectedSubmission}
         departmentName={selectedSubmission ? (deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown") : ""}
         onClose={() => setSelectedSubmission(null)}
+        onDelete={(id) => deleteMutation.mutate(id)}
       />
     </div>
   );
