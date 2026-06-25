@@ -39,7 +39,7 @@ import { Calendar as CalendarWidget } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format, parse } from "date-fns";
 import { Search, FileText, Palette, Mail, Globe, Trash2, Calendar, Building2, Copy, Pencil, CalendarIcon, CheckCircle2, XCircle, Ban } from "lucide-react";
-// import { StudioBriefDialog } from "@/components/studio-brief-dialog"; // BRIEFING — re-enable to restore
+import { StudioBriefDialog } from "@/components/studio-brief-dialog";
 import { useRouter } from "next/navigation";
 import type { Submission, Department } from "@shared/schema";
 
@@ -591,14 +591,13 @@ export default function Submissions() {
                       )}
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                      {/* BRIEFING — re-enable StudioBriefDialog here:
                       {selectedSubmission.functionsRequired.includes("Studio") && (
                         <StudioBriefDialog
                           submission={selectedSubmission}
                           departmentName={deptMap.get(selectedSubmission.departmentId)?.name ?? "Unknown"}
                           divisionName={deptMap.get(selectedSubmission.departmentId)?.division ?? ""}
                         />
-                      )} */}
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

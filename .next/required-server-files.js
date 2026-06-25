@@ -106,6 +106,11 @@ self.__SERVER_FILES_MANIFEST={
       }
     },
     "outputFileTracingRoot": "/home/runner/workspace",
+    "allowedDevOrigins": [
+      "*.replit.dev",
+      "*.replit.app",
+      "*.spock.replit.dev"
+    ],
     "cacheComponents": false,
     "cacheLife": {
       "default": {
