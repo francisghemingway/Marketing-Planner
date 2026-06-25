@@ -1,0 +1,23 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/deadlines/[id]/route": "/api/deadlines/[id]",
+  "/api/deadlines/active/route": "/api/deadlines/active",
+  "/api/deadlines/route": "/api/deadlines",
+  "/api/departments/[id]/route": "/api/departments/[id]",
+  "/api/departments/route": "/api/departments",
+  "/api/studio-brief/route": "/api/studio-brief",
+  "/api/studio-briefs/route": "/api/studio-briefs",
+  "/api/submissions/[id]/approve/route": "/api/submissions/[id]/approve",
+  "/api/submissions/[id]/deny/route": "/api/submissions/[id]/deny",
+  "/api/submissions/[id]/route": "/api/submissions/[id]",
+  "/api/submissions/[id]/send-back/route": "/api/submissions/[id]/send-back",
+  "/api/submissions/route": "/api/submissions",
+  "/approvals/page": "/approvals",
+  "/calendar/page": "/calendar",
+  "/deadlines/page": "/deadlines",
+  "/login/page": "/login",
+  "/page": "/",
+  "/submissions/page": "/submissions",
+  "/submit/page": "/submit"
+}

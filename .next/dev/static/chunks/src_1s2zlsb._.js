@@ -487,21 +487,22 @@ function readStorage(key, parse, fallback) {
 }
 function DepartmentProvider({ children }) {
     _s();
-    const [selectedDeptId, setSelectedDeptId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({
-        "DepartmentProvider.useState": ()=>readStorage(STORAGE_KEY, {
-                "DepartmentProvider.useState": (v)=>v
-            }["DepartmentProvider.useState"], null)
-    }["DepartmentProvider.useState"]);
-    const [isAdmin, setIsAdmin] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({
-        "DepartmentProvider.useState": ()=>readStorage(ADMIN_KEY, {
-                "DepartmentProvider.useState": (v)=>v === "true"
-            }["DepartmentProvider.useState"], false)
-    }["DepartmentProvider.useState"]);
-    const [currentUser, setCurrentUser] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({
-        "DepartmentProvider.useState": ()=>readStorage(USER_KEY, {
-                "DepartmentProvider.useState": (v)=>JSON.parse(v)
-            }["DepartmentProvider.useState"], null)
-    }["DepartmentProvider.useState"]);
+    const [selectedDeptId, setSelectedDeptId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
+    const [isAdmin, setIsAdmin] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
+    const [currentUser, setCurrentUser] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
+        "DepartmentProvider.useEffect": ()=>{
+            setSelectedDeptId(readStorage(STORAGE_KEY, {
+                "DepartmentProvider.useEffect": (v)=>v
+            }["DepartmentProvider.useEffect"], null));
+            setIsAdmin(readStorage(ADMIN_KEY, {
+                "DepartmentProvider.useEffect": (v)=>v === "true"
+            }["DepartmentProvider.useEffect"], false));
+            setCurrentUser(readStorage(USER_KEY, {
+                "DepartmentProvider.useEffect": (v)=>JSON.parse(v)
+            }["DepartmentProvider.useEffect"], null));
+        }
+    }["DepartmentProvider.useEffect"], []);
     const selectDepartment = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "DepartmentProvider.useCallback[selectDepartment]": (id)=>{
             setSelectedDeptId(id);
@@ -574,7 +575,7 @@ function DepartmentProvider({ children }) {
         columnNumber: 5
     }, this);
 }
-_s(DepartmentProvider, "ciHhJgsZ5eRT2Z2hAz2bX4x1Jk4=");
+_s(DepartmentProvider, "lx0avF8sdELMQaoW+fPmdZuzXJg=");
 _c = DepartmentProvider;
 function useDepartment() {
     _s1();

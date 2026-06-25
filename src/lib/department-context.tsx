@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useEffect } from "react";
 
 export interface SimulatedUser {
   name: string;
@@ -45,15 +45,15 @@ function readStorage<T>(key: string, parse: (v: string) => T, fallback: T): T {
 }
 
 export function DepartmentProvider({ children }: { children: React.ReactNode }) {
-  const [selectedDeptId, setSelectedDeptId] = useState<string | null>(() =>
-    readStorage(STORAGE_KEY, (v) => v, null)
-  );
-  const [isAdmin, setIsAdmin] = useState<boolean>(() =>
-    readStorage(ADMIN_KEY, (v) => v === "true", false)
-  );
-  const [currentUser, setCurrentUser] = useState<SimulatedUser | null>(() =>
-    readStorage(USER_KEY, (v) => JSON.parse(v) as SimulatedUser, null)
-  );
+  const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<SimulatedUser | null>(null);
+
+  useEffect(() => {
+    setSelectedDeptId(readStorage(STORAGE_KEY, (v) => v, null));
+    setIsAdmin(readStorage(ADMIN_KEY, (v) => v === "true", false));
+    setCurrentUser(readStorage(USER_KEY, (v) => JSON.parse(v) as SimulatedUser, null));
+  }, []);
 
   const selectDepartment = useCallback((id: string) => {
     setSelectedDeptId(id);

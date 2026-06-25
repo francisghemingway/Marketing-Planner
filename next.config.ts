@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  allowedDevOrigins: ["*.replit.dev", "*.replit.app", "*.spock.replit.dev"],
 };
 
 export default nextConfig;

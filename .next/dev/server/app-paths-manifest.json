@@ -1,5 +1,7 @@
 {
+  "/api/deadlines/active/route": "app/api/deadlines/active/route.js",
   "/api/departments/route": "app/api/departments/route.js",
+  "/api/submissions/route": "app/api/submissions/route.js",
   "/login/page": "app/login/page.js",
   "/page": "app/page.js"
 }

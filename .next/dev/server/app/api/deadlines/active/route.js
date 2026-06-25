@@ -1,0 +1,10 @@
+var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/deadlines/active/route.js")
+R.c("server/chunks/app_api_deadlines_active_route_ts_0s8k0f6._.js")
+R.c("server/chunks/[root-of-the-server]__107qprf._.js")
+R.c("server/chunks/node_modules_next_1gtqtv7._.js")
+R.c("server/chunks/node_modules_drizzle-orm_02z-gn8._.js")
+R.c("server/chunks/node_modules_zod_lib_index_mjs_1s6pg7a._.js")
+R.c("server/chunks/[root-of-the-server]__0m-_fmp._.js")
+R.c("server/chunks/_next-internal_server_app_api_deadlines_active_route_actions_0ew5655.js")
+R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/app/api/deadlines/active/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)")
+module.exports=R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/app/api/deadlines/active/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)").exports
