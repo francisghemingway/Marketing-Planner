@@ -10,6 +10,7 @@ export interface SimulatedUser {
 }
 
 interface DepartmentContextValue {
+  isHydrated: boolean;
   selectedDeptId: string | null;
   selectDepartment: (id: string) => void;
   clearDepartment: () => void;
@@ -21,6 +22,7 @@ interface DepartmentContextValue {
 }
 
 const DepartmentContext = createContext<DepartmentContextValue>({
+  isHydrated: false,
   selectedDeptId: null,
   selectDepartment: () => {},
   clearDepartment: () => {},
@@ -45,6 +47,7 @@ function readStorage<T>(key: string, parse: (v: string) => T, fallback: T): T {
 }
 
 export function DepartmentProvider({ children }: { children: React.ReactNode }) {
+  const [isHydrated, setIsHydrated] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<SimulatedUser | null>(null);
@@ -53,6 +56,7 @@ export function DepartmentProvider({ children }: { children: React.ReactNode }) 
     setSelectedDeptId(readStorage(STORAGE_KEY, (v) => v, null));
     setIsAdmin(readStorage(ADMIN_KEY, (v) => v === "true", false));
     setCurrentUser(readStorage(USER_KEY, (v) => JSON.parse(v) as SimulatedUser, null));
+    setIsHydrated(true);
   }, []);
 
   const selectDepartment = useCallback((id: string) => {
@@ -100,7 +104,7 @@ export function DepartmentProvider({ children }: { children: React.ReactNode }) 
 
   return (
     <DepartmentContext.Provider value={{
-      selectedDeptId, selectDepartment, clearDepartment,
+      isHydrated, selectedDeptId, selectDepartment, clearDepartment,
       isAdmin, setAdminMode,
       currentUser, login, logout,
     }}>

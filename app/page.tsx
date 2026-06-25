@@ -9,15 +9,16 @@ import DepartmentHome from "@/views/department-home";
 import DepartmentSelect from "@/views/department-select";
 
 export default function HomePage() {
-  const { currentUser, isAdmin, selectedDeptId } = useDepartment();
+  const { isHydrated, currentUser, isAdmin, selectedDeptId } = useDepartment();
   const router = useRouter();
 
   useEffect(() => {
-    if (!currentUser) {
+    if (isHydrated && !currentUser) {
       router.push("/login");
     }
-  }, [currentUser, router]);
+  }, [isHydrated, currentUser, router]);
 
+  if (!isHydrated) return null;
   if (!currentUser) return null;
 
   if (!selectedDeptId && !isAdmin) {

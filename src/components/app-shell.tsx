@@ -8,16 +8,16 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { currentUser } = useDepartment();
+  const { isHydrated, currentUser } = useDepartment();
   const router = useRouter();
 
   useEffect(() => {
-    if (!currentUser) {
+    if (isHydrated && !currentUser) {
       router.push("/login");
     }
-  }, [currentUser, router]);
+  }, [isHydrated, currentUser, router]);
 
-  if (!currentUser) return null;
+  if (!isHydrated || !currentUser) return null;
 
   const style = {
     "--sidebar-width": "16rem",

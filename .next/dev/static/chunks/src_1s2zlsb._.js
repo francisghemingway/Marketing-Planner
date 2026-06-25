@@ -465,6 +465,7 @@ var _s = __turbopack_context__.k.signature(), _s1 = __turbopack_context__.k.sign
 "use client";
 ;
 const DepartmentContext = /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["createContext"])({
+    isHydrated: false,
     selectedDeptId: null,
     selectDepartment: ()=>{},
     clearDepartment: ()=>{},
@@ -487,6 +488,7 @@ function readStorage(key, parse, fallback) {
 }
 function DepartmentProvider({ children }) {
     _s();
+    const [isHydrated, setIsHydrated] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
     const [selectedDeptId, setSelectedDeptId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
     const [isAdmin, setIsAdmin] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
     const [currentUser, setCurrentUser] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
@@ -501,6 +503,7 @@ function DepartmentProvider({ children }) {
             setCurrentUser(readStorage(USER_KEY, {
                 "DepartmentProvider.useEffect": (v)=>JSON.parse(v)
             }["DepartmentProvider.useEffect"], null));
+            setIsHydrated(true);
         }
     }["DepartmentProvider.useEffect"], []);
     const selectDepartment = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
@@ -559,6 +562,7 @@ function DepartmentProvider({ children }) {
     }["DepartmentProvider.useCallback[logout]"], []);
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(DepartmentContext.Provider, {
         value: {
+            isHydrated,
             selectedDeptId,
             selectDepartment,
             clearDepartment,
@@ -571,11 +575,11 @@ function DepartmentProvider({ children }) {
         children: children
     }, void 0, false, {
         fileName: "[project]/src/lib/department-context.tsx",
-        lineNumber: 102,
+        lineNumber: 106,
         columnNumber: 5
     }, this);
 }
-_s(DepartmentProvider, "lx0avF8sdELMQaoW+fPmdZuzXJg=");
+_s(DepartmentProvider, "4TI0avpzHRpCidiO3BxUU7tNzdo=");
 _c = DepartmentProvider;
 function useDepartment() {
     _s1();

@@ -1723,19 +1723,20 @@ var _s = __turbopack_context__.k.signature();
 ;
 function AppShell({ children }) {
     _s();
-    const { currentUser } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"])();
+    const { isHydrated, currentUser } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"])();
     const router = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$navigation$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRouter"])();
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
         "AppShell.useEffect": ()=>{
-            if (!currentUser) {
+            if (isHydrated && !currentUser) {
                 router.push("/login");
             }
         }
     }["AppShell.useEffect"], [
+        isHydrated,
         currentUser,
         router
     ]);
-    if (!currentUser) return null;
+    if (!isHydrated || !currentUser) return null;
     const style = {
         "--sidebar-width": "16rem",
         "--sidebar-width-icon": "3rem"
@@ -1800,7 +1801,7 @@ function AppShell({ children }) {
         columnNumber: 5
     }, this);
 }
-_s(AppShell, "qg8RixIojaiDhLGji6Dz6eKK/ys=", false, function() {
+_s(AppShell, "dfUcFbrUUCoz7qybTubzKkQD6Yg=", false, function() {
     return [
         __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"],
         __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$navigation$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRouter"]
@@ -8492,43 +8493,45 @@ var _s = __turbopack_context__.k.signature();
 ;
 function HomePage() {
     _s();
-    const { currentUser, isAdmin, selectedDeptId } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"])();
+    const { isHydrated, currentUser, isAdmin, selectedDeptId } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"])();
     const router = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$navigation$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRouter"])();
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useEffect"])({
         "HomePage.useEffect": ()=>{
-            if (!currentUser) {
+            if (isHydrated && !currentUser) {
                 router.push("/login");
             }
         }
     }["HomePage.useEffect"], [
+        isHydrated,
         currentUser,
         router
     ]);
+    if (!isHydrated) return null;
     if (!currentUser) return null;
     if (!selectedDeptId && !isAdmin) {
         return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$views$2f$department$2d$select$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["default"], {}, void 0, false, {
             fileName: "[project]/app/page.tsx",
-            lineNumber: 24,
+            lineNumber: 25,
             columnNumber: 12
         }, this);
     }
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$app$2d$shell$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["AppShell"], {
         children: isAdmin ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$views$2f$dashboard$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["default"], {}, void 0, false, {
             fileName: "[project]/app/page.tsx",
-            lineNumber: 29,
+            lineNumber: 30,
             columnNumber: 18
         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$views$2f$department$2d$home$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["default"], {}, void 0, false, {
             fileName: "[project]/app/page.tsx",
-            lineNumber: 29,
+            lineNumber: 30,
             columnNumber: 34
         }, this)
     }, void 0, false, {
         fileName: "[project]/app/page.tsx",
-        lineNumber: 28,
+        lineNumber: 29,
         columnNumber: 5
     }, this);
 }
-_s(HomePage, "xI311f85k/iEt2lfADhVHjx6ozI=", false, function() {
+_s(HomePage, "r50k7MlcYGnG38m91vHyQiGj/kI=", false, function() {
     return [
         __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$department$2d$context$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useDepartment"],
         __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$navigation$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useRouter"]
