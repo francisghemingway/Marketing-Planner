@@ -1,0 +1,2 @@
+- [Next.js migration CSS fix](nextjs-css-turbopack.md) — @layer utilities with ::after selectors causes Turbopack to generate invalid ::after::after; move custom CSS out of @layer.
+- [Next.js migration structure](nextjs-migration-structure.md) — directory layout, tsconfig paths, key decisions for Vite→Next.js migration.
